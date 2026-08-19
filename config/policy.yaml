@@ -1,0 +1,113 @@
+# ============================================================================
+# policy.yaml -- what counts as a job worth applying to, and how aggressively
+# the bot is allowed to act. This is the file you will actually tune.
+# ============================================================================
+
+# Operating mode. Start at review_all; flip to hybrid once you trust the filter.
+#   review_all -- discover, rank, pre-fill. Submit NOTHING without your approval.
+#   hybrid     -- auto-submit tier A (simple forms, no free-form questions).
+#                 Everything else waits for approval.
+#   full_auto  -- submit everything the bot can drive. Not recommended.
+mode: review_all
+
+employment:
+  types: [full_time]           # contract / internship / part_time are hard-rejected
+  reject_titles_matching:
+    - "\\bintern(ship)?\\b"
+    - "\\bcontract(or)?\\b"
+    - "\\bconsultant\\b"
+    - "\\bmanager\\b"
+    - "\\bdirector\\b"
+    - "\\bprincipal\\b"
+    - "\\bstaff\\b"            # remove this line if you want to stretch upward
+
+# --- Level targeting -------------------------------------------------------
+# Titles are unreliable, so level is inferred from title AND the YoE demanded
+# in the body. See src/normalize/level.ts.
+level:
+  target: [SWE2, SWE3]
+  # Ladder aliases the title matcher understands, per company convention.
+  aliases:
+    SWE2: ["software engineer ii", "software engineer 2", "sde ii", "sde 2", "sde-2",
+           "swe ii", "l4", "ic2", "mts 2", "member of technical staff ii",
+           "software development engineer ii", "senior software engineer i",
+           "software engineer- ii", "engineer ii", "p4", "62", "software dev engineer ii"]
+    SWE3: ["software engineer iii", "software engineer 3", "sde iii", "sde 3", "sde-3",
+           "swe iii", "l5", "ic3", "mts 3", "senior software engineer", "sr. software engineer",
+           "senior software development engineer", "software engineer- iii", "engineer iii", "p5", "63"]
+
+# --- Years of experience ---------------------------------------------------
+# The core filter. "2+ / 3+ / 4+ years" is parsed out of the description body;
+# we keep anything whose MINIMUM demand is <= max_years_required.
+experience:
+  max_years_required: 4        # accept "2+", "3+", "4+". Reject "5+", "8-10 years".
+  # If the posting states no YoE at all, fall back to the level inference
+  # rather than rejecting -- a lot of Indian postings omit it entirely.
+  on_missing: infer_from_level
+
+# --- Location --------------------------------------------------------------
+# Ordered by your preference. `min_lpa` gates each city independently, so a
+# Mumbai role has to clear a higher bar than a Hyderabad one to be queued.
+#
+# NOTE: your message read "hyderabad first, then bengaluru and mumbai if the
+# pay exceeds 50 LPA" -- so Hyderabad is unconditional and the other two are
+# gated at 50. If you actually meant Bengaluru unconditional too, change its
+# min_lpa to 0. One number, one place.
+locations:
+  - id: hyderabad
+    priority: 1
+    min_lpa: 0
+    aliases: ["hyderabad", "secunderabad", "telangana", "hyd", "gachibowli", "hitec city"]
+
+  - id: remote_india
+    priority: 2
+    min_lpa: 0
+    aliases: ["remote - india", "remote, india", "india - remote", "remote (india)"]
+    requires_remote: true
+
+  - id: bengaluru
+    priority: 3
+    min_lpa: 50
+    aliases: ["bengaluru", "bangalore", "blr", "karnataka", "whitefield", "koramangala"]
+
+  - id: mumbai
+    priority: 4
+    min_lpa: 50
+    aliases: ["mumbai", "bombay", "navi mumbai", "powai", "bkc", "maharashtra"]
+
+# Global remote roles that hire contractors/EOR from India. Off by default --
+# turn on if you want the bot to chase these too.
+include_global_remote: false
+
+# --- Compensation ----------------------------------------------------------
+# India has no pay-transparency law, so ~90% of postings list no salary.
+# The bot therefore scores on an INFERRED band (config/comp-bands.yaml) and
+# only uses posted comp when a posting actually states it (Naukri sometimes does).
+compensation:
+  currency: INR
+  unit: LPA                    # lakhs per annum, total comp
+  floor_lpa: 45                # global floor; per-city min_lpa above can raise it
+  # What to do when we have neither a posted range nor a band estimate.
+  # reject -> silently drop.  review -> queue it for you to judge. 
+  on_unknown: review
+
+# --- Rate limiting ---------------------------------------------------------
+# This is the setting that protects your candidacy. Applying to 40 reqs at one
+# company does not help you -- recruiters see the count, and Amazon/Google
+# both dedupe and cool down repeat applicants.
+rate_limits:
+  per_company_per_week: 3
+  per_company_cooldown_days: 90   # don't re-apply to the same company/level inside this
+  global_per_day: 12
+  min_seconds_between_submits: 90
+
+scoring:
+  weights:
+    location_priority: 3.0
+    comp_above_floor: 2.5
+    yoe_fit: 2.0
+    level_exact_match: 1.5
+    company_tier: 1.0
+    freshness: 1.0
+  # Anything below this never reaches the queue at all.
+  min_score_to_queue: 5.0

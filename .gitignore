@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+
+# Local state -- never commit
+data/
+.env
+.auth/
+assets/resume*.pdf
+assets/*.docx
+config/profile.yaml
+config/answers.yaml

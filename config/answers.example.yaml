@@ -1,0 +1,72 @@
+# ============================================================================
+# Copy to config/answers.yaml. Gitignored.
+#
+# The answer bank. Screening questions are matched against `match` patterns
+# (case-insensitive regex). First match wins.
+#
+# Anything NOT matched here is either (a) generated from your profile with an
+# LLM if ANTHROPIC_API_KEY is set AND the question is free-form prose, or
+# (b) routed to your review queue. The bot will not guess at a factual
+# question it has no grounded answer for.
+# ============================================================================
+
+answers:
+  - match: "authoriz(ed|ation) to work|legally authorized|right to work"
+    value: "Yes"
+    grounded_in: work_authorization.authorized_to_work_in_india
+
+  - match: "require .*(sponsorship|visa)|need .*sponsorship"
+    value: "No"
+    grounded_in: work_authorization.requires_sponsorship_in_india
+
+  - match: "notice period"
+    value: "{{experience.notice_period_days}} days"
+
+  - match: "current (ctc|compensation|salary)"
+    value: "{{compensation.current_ctc_lpa}} LPA"
+
+  - match: "expected (ctc|compensation|salary)"
+    value: "Negotiable"          # flips to expected_ctc_lpa if prefer_negotiable is false
+
+  - match: "total (years of )?experience|years of experience"
+    value: "{{experience.total_years}}"
+
+  - match: "willing to relocate|open to relocat"
+    value: "Yes"
+
+  - match: "how did you hear about"
+    value: "Company careers page"
+
+  - match: "previously (employed|worked) (at|for)|former employee"
+    value: "No"
+
+  - match: "related to .*(employee|anyone) (at|who works)"
+    value: "No"
+
+  - match: "gender|ethnicity|race|veteran|disability"
+    value: "Decline to self-identify"
+
+# Free-form prompts the bot is allowed to draft with an LLM. Each must declare
+# which profile fields ground it -- the generator sees ONLY those fields plus
+# the job description, so it cannot invent a background you don't have.
+freeform:
+  - match: "why do you want to work|why are you interested|why (this|our) (company|role|team)"
+    max_words: 150
+    grounded_in: [experience, education, preferences]
+
+  - match: "tell us about yourself|brief (summary|introduction)|about you"
+    max_words: 120
+    grounded_in: [identity, experience, education]
+
+  - match: "(describe|tell us about) a (project|challenge|problem)"
+    max_words: 200
+    grounded_in: [experience]
+    # No project history in profile.yaml means no grounding -> routed to review.
+
+# Questions that ALWAYS go to you, never auto-answered, regardless of mode.
+always_review:
+  - "criminal|conviction|background check"
+  - "salary history"
+  - "reference"
+  - "non-compete|noncompete"
+  - "terminated|dismissed|fired"

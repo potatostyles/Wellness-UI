@@ -1,0 +1,65 @@
+# ============================================================================
+# Copy to config/profile.yaml and fill in. That file is gitignored.
+#
+# GROUND RULE: every fact here is used verbatim on real applications. The bot
+# will never round your experience up, never soften a "no", and never invent a
+# fact that isn't in this file. If an application asks something this file
+# can't answer truthfully, the job goes to your review queue instead.
+# ============================================================================
+
+identity:
+  first_name: ""
+  last_name: ""
+  email: ""
+  phone: ""                      # with country code, e.g. "+91 90000 00000"
+  city: "Hyderabad"
+  state: "Telangana"
+  country: "India"
+  linkedin: ""
+  github: ""
+  portfolio: ""
+
+work_authorization:
+  country: India
+  authorized_to_work_in_india: true
+  requires_sponsorship_in_india: false
+  # Only relevant if you enable include_global_remote or apply to US/EU reqs:
+  requires_sponsorship_elsewhere: true
+
+experience:
+  total_years: 0.0               # BE EXACT. This drives the whole YoE filter.
+  current_title: ""
+  current_company: ""
+  notice_period_days: 0
+  primary_skills: []             # e.g. [Java, Spring Boot, Kubernetes, AWS, Postgres]
+  secondary_skills: []
+
+education:
+  - degree: ""                   # e.g. "B.Tech, Computer Science"
+    institution: ""
+    graduation_year: 0
+    gpa: ""                      # leave "" to decline where optional
+
+compensation:
+  current_ctc_lpa: 0
+  expected_ctc_lpa: 0
+  # If true, the bot writes "Negotiable" wherever a portal demands a number
+  # and you'd rather not anchor. If false it states expected_ctc_lpa.
+  prefer_negotiable: true
+
+documents:
+  resume_pdf: "assets/resume.pdf"
+  cover_letter_template: "assets/cover-letter.md"   # optional
+
+preferences:
+  willing_to_relocate: true
+  open_to_remote: true
+  earliest_start: "immediate"
+
+# Equal-opportunity / demographic questions. "decline" is always a valid,
+# truthful answer and is the default here.
+eeo:
+  gender: decline
+  ethnicity: decline
+  veteran_status: decline
+  disability_status: decline

@@ -1,0 +1,184 @@
+# ============================================================================
+# targets.yaml -- where to look for jobs.
+#
+# IMPORTANT: every entry is marked `verified: false`. ATS slugs and tenant IDs
+# change, and I could not reach these hosts from the build sandbox to confirm
+# them. Run `npm run bot -- verify-sources` on YOUR machine: it probes every
+# entry, reports which respond with the expected shape, and rewrites the
+# `verified` flags. Fix or delete whatever comes back red before the first run.
+#
+# apply_tier:
+#   a  -- public form, bot can submit end to end
+#   b  -- authenticated wizard (Workday etc.), needs a per-tenant account first
+#   c  -- CAPTCHA / bespoke portal: bot pre-fills a draft, you click submit
+# ============================================================================
+
+sources:
+  # ---- Workday tenants ----------------------------------------------------
+  - company: Amazon
+    tier: 1
+    adapter: amazon
+    apply_tier: b
+    verified: false
+    config:
+      base_url: "https://www.amazon.jobs/en/search.json"
+      queries: ["software development engineer", "software engineer"]
+      locations: ["Hyderabad, India", "Bengaluru, India", "Mumbai, India"]
+
+  - company: Microsoft
+    tier: 1
+    adapter: microsoft
+    apply_tier: c            # Microsoft careers gates submission behind an MS account + bot checks
+    verified: false
+    config:
+      base_url: "https://gcsservices.careers.microsoft.com/search/api/v1/search"
+      queries: ["software engineer"]
+      locations: ["Hyderabad, Telangana, India", "Bengaluru, Karnataka, India"]
+
+  - company: NVIDIA
+    tier: 1
+    adapter: workday
+    apply_tier: b
+    verified: false
+    config:
+      host: "nvidia.wd5.myworkdayjobs.com"
+      tenant: "nvidia"
+      site: "NVIDIAExternalCareerSite"
+
+  - company: Adobe
+    tier: 1
+    adapter: workday
+    apply_tier: b
+    verified: false
+    config:
+      host: "adobe.wd5.myworkdayjobs.com"
+      tenant: "adobe"
+      site: "external_experienced"
+
+  - company: Salesforce
+    tier: 1
+    adapter: workday
+    apply_tier: b
+    verified: false
+    config:
+      host: "salesforce.wd12.myworkdayjobs.com"
+      tenant: "salesforce"
+      site: "External_Career_Site"
+
+  - company: Qualcomm
+    tier: 1
+    adapter: workday
+    apply_tier: b
+    verified: false
+    config:
+      host: "qualcomm.wd5.myworkdayjobs.com"
+      tenant: "qualcomm"
+      site: "External"
+
+  - company: ServiceNow
+    tier: 1
+    adapter: workday
+    apply_tier: b
+    verified: false
+    config:
+      host: "servicenow.wd1.myworkdayjobs.com"
+      tenant: "servicenow"
+      site: "ServiceNow"
+
+  - company: Walmart Global Tech
+    tier: 2
+    adapter: workday
+    apply_tier: b
+    verified: false
+    config:
+      host: "walmart.wd5.myworkdayjobs.com"
+      tenant: "walmart"
+      site: "WalmartExternal"
+
+  # ---- Greenhouse ---------------------------------------------------------
+  - company: Atlassian
+    tier: 1
+    adapter: greenhouse
+    apply_tier: a
+    verified: false
+    config: { board_token: "atlassian" }
+
+  - company: Databricks
+    tier: 1
+    adapter: greenhouse
+    apply_tier: a
+    verified: false
+    config: { board_token: "databricks" }
+
+  - company: Rubrik
+    tier: 1
+    adapter: greenhouse
+    apply_tier: a
+    verified: false
+    config: { board_token: "rubrik" }
+
+  - company: Stripe
+    tier: 1
+    adapter: greenhouse
+    apply_tier: a
+    verified: false
+    config: { board_token: "stripe" }
+
+  - company: Coinbase
+    tier: 1
+    adapter: greenhouse
+    apply_tier: a
+    verified: false
+    config: { board_token: "coinbase" }
+
+  # ---- Lever --------------------------------------------------------------
+  - company: Swiggy
+    tier: 2
+    adapter: lever
+    apply_tier: a
+    verified: false
+    config: { org: "swiggy" }
+
+  - company: Meesho
+    tier: 2
+    adapter: lever
+    apply_tier: a
+    verified: false
+    config: { org: "meesho" }
+
+  # ---- Ashby --------------------------------------------------------------
+  - company: Zepto
+    tier: 2
+    adapter: ashby
+    apply_tier: a
+    verified: false
+    config: { org: "zepto" }
+
+  # ---- Bespoke portals: discovery only, submission is handed to you -------
+  - company: Google
+    tier: 1
+    adapter: google
+    apply_tier: c
+    verified: false
+    notes: "Google caps applications per rolling 30-day window. Bot respects that via rate_limits."
+    config:
+      base_url: "https://careers.google.com/api/v3/search/"
+      locations: ["Hyderabad, Telangana, India", "Bengaluru, Karnataka, India"]
+
+  - company: Goldman Sachs
+    tier: 1
+    adapter: goldman
+    apply_tier: c
+    verified: false
+    config:
+      base_url: "https://higher.gs.com/services/analytics/roles"
+      locations: ["Hyderabad", "Bengaluru"]
+
+  - company: D. E. Shaw
+    tier: 1
+    adapter: deshaw
+    apply_tier: c
+    verified: false
+    notes: "Hyderabad office is large. Highest comp band on this list; worth a hand-written cover note."
+    config:
+      base_url: "https://www.deshawindia.com/careers"

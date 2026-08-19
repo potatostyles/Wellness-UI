@@ -1,0 +1,59 @@
+# ============================================================================
+# comp-bands.yaml -- inferred total compensation, in LPA (lakhs per annum).
+#
+# WHY THIS FILE EXISTS: India has no pay-transparency law. Roughly 90% of the
+# postings this bot sees will state no salary at all. So "pays ridiculously
+# well" cannot be read off the posting -- it has to be inferred from
+# company + level + city, and then sanity-checked by you.
+#
+# THESE NUMBERS ARE ESTIMATES. They are my best read of public levels.fyi-style
+# data and they WILL drift. Treat them as a starting point and correct them --
+# every filtering decision about comp flows through this table, so a wrong
+# number here silently costs you real applications.
+#
+# Values are total comp (base + bonus + annualized equity) for a typical
+# offer at that level, as {low, mid, high}.
+# ============================================================================
+
+meta:
+  unit: LPA
+  currency: INR
+  last_reviewed: "2026-08-19"
+  source: "estimates -- REPLACE with your own research before trusting the filter"
+
+# City multipliers applied to the company/level band below.
+# Hyderabad and Bengaluru are effectively at par for big tech; Mumbai skews
+# higher for finance, lower for product companies.
+city_multipliers:
+  hyderabad: 1.00
+  bengaluru: 1.03
+  mumbai: 1.00
+  remote_india: 0.95
+  default: 0.95
+
+companies:
+  Google:            { SWE2: {low: 62, mid: 78, high: 95},  SWE3: {low: 85, mid: 105, high: 130} }
+  Microsoft:         { SWE2: {low: 45, mid: 58, high: 72},  SWE3: {low: 65, mid: 82, high: 100} }
+  Amazon:            { SWE2: {low: 48, mid: 62, high: 78},  SWE3: {low: 70, mid: 88, high: 110} }
+  Salesforce:        { SWE2: {low: 52, mid: 66, high: 82},  SWE3: {low: 72, mid: 90, high: 112} }
+  Adobe:             { SWE2: {low: 44, mid: 56, high: 70},  SWE3: {low: 62, mid: 78, high: 95} }
+  Atlassian:         { SWE2: {low: 58, mid: 74, high: 92},  SWE3: {low: 82, mid: 100, high: 125} }
+  NVIDIA:            { SWE2: {low: 45, mid: 60, high: 75},  SWE3: {low: 65, mid: 85, high: 105} }
+  Goldman Sachs:     { SWE2: {low: 38, mid: 50, high: 62},  SWE3: {low: 55, mid: 70, high: 88} }
+  D. E. Shaw:        { SWE2: {low: 70, mid: 90, high: 115}, SWE3: {low: 95, mid: 120, high: 150} }
+  Qualcomm:          { SWE2: {low: 38, mid: 48, high: 60},  SWE3: {low: 55, mid: 68, high: 85} }
+  ServiceNow:        { SWE2: {low: 48, mid: 62, high: 78},  SWE3: {low: 68, mid: 85, high: 105} }
+  Databricks:        { SWE2: {low: 70, mid: 88, high: 110}, SWE3: {low: 95, mid: 118, high: 145} }
+  Rubrik:            { SWE2: {low: 55, mid: 70, high: 88},  SWE3: {low: 78, mid: 95, high: 118} }
+  Stripe:            { SWE2: {low: 65, mid: 82, high: 100}, SWE3: {low: 90, mid: 110, high: 135} }
+  Coinbase:          { SWE2: {low: 60, mid: 76, high: 95},  SWE3: {low: 85, mid: 105, high: 128} }
+  Walmart Global Tech: { SWE2: {low: 40, mid: 52, high: 65}, SWE3: {low: 58, mid: 72, high: 90} }
+  Swiggy:            { SWE2: {low: 38, mid: 50, high: 64},  SWE3: {low: 55, mid: 70, high: 90} }
+  Meesho:            { SWE2: {low: 42, mid: 55, high: 70},  SWE3: {low: 60, mid: 78, high: 98} }
+  Zepto:             { SWE2: {low: 35, mid: 48, high: 62},  SWE3: {low: 52, mid: 68, high: 88} }
+
+# Fallback when a company isn't listed above, keyed on the `tier` in targets.yaml.
+tier_defaults:
+  1: { SWE2: {low: 45, mid: 58, high: 72}, SWE3: {low: 62, mid: 80, high: 100} }
+  2: { SWE2: {low: 32, mid: 42, high: 55}, SWE3: {low: 48, mid: 62, high: 78} }
+  3: { SWE2: {low: 20, mid: 28, high: 38}, SWE3: {low: 32, mid: 42, high: 55} }
