@@ -8,6 +8,7 @@ import { planFill, applyPlan } from './formfill.js';
 import { checkRateLimits } from '../filter/ratelimit.js';
 import { getJob, getApplication, updateApplication, logEvent, type JobRow } from '../store/db.js';
 import { notify } from '../notify/telegram.js';
+import { tailorForJob } from '../tailor/index.js';
 
 export interface ApplyOutcome {
   status: 'submitted' | 'handoff' | 'failed' | 'rate_limited' | 'needs_review';
@@ -48,10 +49,23 @@ export async function applyToJob(appId: string, opts: { dryRun: boolean }): Prom
   const profile = loadProfile();
   const bank = loadAnswerBank() as unknown as AnswerBank;
 
-  const resumePath = resolve(paths.root, String(profile['documents']?.resume_pdf ?? 'assets/resume.pdf'));
+  // Prefer a resume tailored to this job. Falls back to the static PDF when
+  // resume.yaml is absent or rendering fails -- a generic resume beats none.
+  let resumePath = resolve(paths.root, String(profile['documents']?.resume_pdf ?? 'assets/resume.pdf'));
+  let resumeNote = 'static resume';
+  if (job.description && job.description.length > 200) {
+    try {
+      const tailored = await tailorForJob(job);
+      resumePath = tailored.pdfPath;
+      resumeNote = `tailored (${tailored.family}; covers ${tailored.selection.covered.length} JD keywords)`;
+    } catch (err) {
+      resumeNote = `static resume — tailoring failed: ${(err as Error).message}`;
+    }
+  }
   if (!existsSync(resumePath)) {
     return { status: 'failed', detail: `resume not found at ${resumePath}`, needsReview: [] };
   }
+  logEvent('resume', job.id, resumeNote);
 
   if (!opts.dryRun) {
     const rate = checkRateLimits(job.company, policy);

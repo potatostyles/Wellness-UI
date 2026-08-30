@@ -1,0 +1,199 @@
+# ============================================================================
+# resume.yaml -- the bullet bank.
+#
+# One resume cannot serve a Java backend req and a full-stack req and a data
+# req. But writing three resumes by hand goes stale immediately. So this file
+# holds EVERY true bullet once, tagged, and the tailor picks the right subset
+# per job.
+#
+# THE RULE: the tailor only SELECTS, ORDERS and TRIMS what is in this file. It
+# never writes a new claim. If a bullet is not true, delete it here -- there is
+# no other place a claim can enter a resume.
+#
+# Contact details deliberately live in profile.yaml (gitignored), not here, so
+# this file can be committed without putting a phone number in git.
+#
+# tags     -- matched against keywords found in the job description
+# families -- role families this bullet is relevant to (see roleFamily.ts)
+# strength -- 1..5, how good this bullet is in the abstract. Ties break on it.
+# ============================================================================
+
+meta:
+  page_budget: 1
+  # Bullets kept per role when space is tight, most recent role first.
+  bullets_per_role: [5, 2, 1]
+
+# Picked by role family. Must stay factually true for every job it is sent to.
+summary:
+  default: >
+    Software engineer with 4 years at JP Morgan Chase building and shipping
+    backend services in Java and Spring Boot for a regulated privacy product,
+    including API design from specification through implementation.
+  backend: >
+    Backend engineer with 4 years at JP Morgan Chase building Java and Spring
+    Boot services in a regulated environment -- API design from OpenAPI spec to
+    implementation, workflow automation at 2,000 requests/day, and production
+    support through blue-green releases.
+  fullstack: >
+    Full-stack engineer with 4 years at JP Morgan Chase across Spring Boot
+    services and Angular front ends, from API specification through UI delivery
+    and production support.
+  platform: >
+    Engineer with 4 years at JP Morgan Chase working across build and release
+    tooling -- Jenkins pipelines, blue-green deployments, static-analysis
+    remediation and platform version upgrades -- alongside Java service work.
+  data: >
+    Engineer with 4 years at JP Morgan Chase in Java and Spring Boot, with
+    streaming data experience building a Kafka and Spark pipeline processing
+    50,000 events per minute.
+
+experience:
+  - company: JP Morgan Chase
+    title: Software Engineer I
+    location: Hyderabad, India
+    start: "Aug 2022"
+    end: "Present"
+    bullets:
+      - id: api-spec
+        text: >
+          Designed and built a unified API from scratch, authoring the OpenAPI
+          specification that scored 100% on the internal API design review and
+          served as the blueprint for the Java implementation.
+        tags: [api, api-design, openapi, rest, java, architecture, design, specification, microservices]
+        families: [backend, fullstack, platform]
+        strength: 5
+
+      - id: camunda-workflow
+        text: >
+          Automated privacy-request handling with Camunda BPMN/DMN workflows,
+          cutting processing time 35% via parallel execution and handling 2,000
+          requests per day with 40% less manual intervention.
+        tags: [java, camunda, bpmn, dmn, workflow, automation, orchestration, performance, throughput, scale]
+        families: [backend, platform]
+        strength: 5
+
+      - id: blue-green
+        text: >
+          Supported production and UAT environments, running blue-green
+          deployments and a platform migration with no customer-facing downtime.
+        tags: [production, deployment, blue-green, release, sre, devops, oncall, reliability, migration]
+        families: [backend, platform]
+        strength: 4
+
+      - id: stack-delivery
+        text: >
+          Delivered features end to end in Spring Boot and Angular (ngrx) with
+          Jenkins CI/CD, shipping on two-week agile sprints.
+        tags: [spring-boot, angular, ngrx, typescript, jenkins, ci-cd, agile, frontend, fullstack, java]
+        families: [fullstack, frontend, backend, platform]
+        strength: 4
+
+      - id: privacy-product
+        text: >
+          Built features for a privacy product serving user data requests under
+          per-country regulatory requirements.
+        tags: [privacy, compliance, regulatory, gdpr, backend, data]
+        families: [backend, data]
+        strength: 3
+
+      - id: sonarqube
+        text: >
+          Raised code quality across a large banking codebase using SonarQube
+          static analysis, resolving 150+ code smells, vulnerabilities and
+          technical-debt findings.
+        tags: [code-quality, sonarqube, static-analysis, security, testing, maintainability, refactoring]
+        families: [backend, platform]
+        strength: 3
+
+  - company: JP Morgan Chase
+    title: Software Engineer Intern
+    location: Hyderabad, India
+    start: "Feb 2022"
+    end: "Jul 2022"
+    bullets:
+      - id: struts-migration
+        text: >
+          Migrated a legacy Java Struts application to Spring Boot, improving
+          response times and simplifying maintenance.
+        tags: [java, spring-boot, migration, legacy, refactoring, modernization]
+        families: [backend, platform]
+        strength: 3
+
+      - id: version-upgrade
+        text: >
+          Upgraded the stack from Java 11 to 17 and Node.js 14 to 18, closing
+          security gaps and improving performance.
+        tags: [java, nodejs, upgrade, security, maintenance, platform]
+        families: [backend, platform, fullstack]
+        strength: 3
+
+      - id: bugfix
+        text: >
+          Resolved critical and high-priority defects across client and server
+          code.
+        tags: [debugging, troubleshooting, fullstack]
+        families: [backend, fullstack]
+        strength: 2
+
+  - company: Smart Interviews
+    title: DSA Mentor
+    location: Hyderabad, India
+    start: "Oct 2021"
+    end: "Feb 2022"
+    bullets:
+      - id: mentoring
+        text: >
+          Built algorithmic coding assignments and ran lab sessions and contests
+          for 200 students, lifting performance 15% across 60+ graduates.
+        tags: [mentoring, teaching, algorithms, data-structures, leadership]
+        families: [backend, other]
+        strength: 2
+
+projects:
+  - id: utility-dashboard
+    name: Utility Dashboard
+    stack: [Spring Boot, Angular, Maven, PrimeNG]
+    when: "2024"
+    text: >
+      Full-stack vulnerability-management dashboard scanning 57 Bitbucket
+      repositories across branches to surface SonarQube coverage and Java,
+      Node and Spring Boot versions, replacing hours of manual upgrade tracking.
+    tags: [spring-boot, angular, fullstack, tooling, automation, security, devops, dashboard, java]
+    families: [fullstack, backend, platform, frontend]
+    strength: 4
+
+  - id: twitter-streaming
+    name: Real-time Streaming Analytics
+    stack: [Python, Kafka, Spark, Grafana]
+    when: "2022"
+    text: >
+      High-throughput pipeline using Kafka, Spark and Rockset for near-real-time
+      sentiment analysis at 50,000 events per minute, visualised in Grafana.
+      Judged best project of 72 in the cohort.
+    tags: [kafka, spark, python, streaming, big-data, data-engineering, grafana, pipeline, real-time, distributed]
+    families: [data, backend, ai_ml, platform]
+    strength: 4
+
+education:
+  - degree: B.Tech, Information Technology
+    institution: VNR VJIET
+    location: Hyderabad, India
+    start: "2018"
+    end: "2022"
+
+# Grouped for ATS keyword matching. Only list what is genuinely true -- these
+# are the terms a screen matches on, and an unbacked one surfaces in interview.
+skills:
+  Languages: [Java, Python, JavaScript, TypeScript, SQL]
+  Frameworks: [Spring Boot, Angular, ngrx, Node.js, React, Flask]
+  Data & Streaming: [Kafka, Spark]
+  Infrastructure: [Kubernetes, Jenkins, Git, Bitbucket, Maven]
+  Workflow & Quality: [Camunda (BPMN/DMN), SonarQube, Split]
+
+# Terms worth surfacing when a JD asks for them and you genuinely have them.
+# Left empty on purpose -- fill in only what is true. See the README note on
+# the gaps in this resume.
+pending_verification:
+  databases: []      # Oracle? Postgres? MongoDB? A backend resume with no DB is a red flag.
+  cloud: []          # AWS / Azure / GCP -- name the services you actually used.
+  testing: []        # JUnit, Mockito, integration testing.

@@ -14,6 +14,7 @@ import { classifyRole, isEngineeringRole } from './normalize/roleFamily.js';
 import { searchHints, naukriRecruiter } from './outreach/contacts.js';
 import { draftMessage, LIMITS } from './outreach/draft.js';
 import type { JobRow } from './store/db.js';
+import { loadResume, extractKeywords, allResumeTags, selectContent } from './tailor/index.js';
 import type { RawJob } from './types.js';
 
 const policy = loadPolicy();
@@ -211,6 +212,68 @@ check('template fallback respects the 300-char connection limit', async () => {
 check('template never emits placeholder brackets', async () => {
   const d = await draftMessage(jobRow(), searchHints(jobRow())[0]!, 'inmail', { experience: {} });
   assert.doesNotMatch(d.body, /\[[A-Za-z ]+\]/);
+});
+
+console.log('\nResume tailoring');
+
+const resume = loadResume();
+const tags = allResumeTags(resume);
+
+const JD_STREAMING = `We are hiring a backend engineer to build distributed data pipelines.
+  You will work with Kafka and Spark on high-throughput real-time streaming systems at scale.
+  Requirements: 3+ years of experience, strong Java, experience with AWS and PostgreSQL.`;
+const JD_FRONTEND = `Full stack engineer to build our customer portal in Angular and TypeScript,
+  backed by Spring Boot REST APIs. You will own CI/CD with Jenkins. 3+ years of experience.`;
+
+check('extracts real technologies from a JD', () => {
+  const kw = extractKeywords(JD_STREAMING, tags);
+  for (const t of ['kafka', 'spark', 'streaming', 'java', 'scale']) {
+    assert.ok(kw.tags.includes(t), `missing ${t} in [${kw.tags}]`);
+  }
+});
+check('does not fire "ai" inside ordinary words', () => {
+  const kw = extractKeywords('We need someone available and detail-oriented.', tags);
+  assert.equal(kw.tags.includes('ai'), false);
+});
+check('reports JD asks the resume cannot back', () => {
+  const kw = extractKeywords(JD_STREAMING, tags);
+  // resume.yaml has no AWS or SQL bullets, so both must surface as gaps.
+  assert.ok(kw.missing.includes('aws'), `missing gaps: ${kw.missing}`);
+});
+check('a streaming JD surfaces the Kafka project', () => {
+  const kw = extractKeywords(JD_STREAMING, tags);
+  const sel = selectContent(resume, kw, 'data');
+  assert.equal(sel.projects[0]!.item.id, 'twitter-streaming');
+});
+check('a frontend JD surfaces the Angular dashboard instead', () => {
+  const kw = extractKeywords(JD_FRONTEND, tags);
+  const sel = selectContent(resume, kw, 'fullstack');
+  assert.equal(sel.projects[0]!.item.id, 'utility-dashboard');
+});
+check('the two JDs really produce different bullet orders', () => {
+  const a = selectContent(resume, extractKeywords(JD_STREAMING, tags), 'data');
+  const b = selectContent(resume, extractKeywords(JD_FRONTEND, tags), 'fullstack');
+  const ids = (s: ReturnType<typeof selectContent>) => s.roles[0]!.selected.map(x => x.item.id).join(',');
+  assert.notEqual(ids(a), ids(b), `both produced ${ids(a)}`);
+});
+check('a frontend JD ranks the Angular delivery bullet top', () => {
+  const sel = selectContent(resume, extractKeywords(JD_FRONTEND, tags), 'fullstack');
+  assert.equal(sel.roles[0]!.selected[0]!.item.id, 'stack-delivery');
+});
+check('selection never invents a bullet outside resume.yaml', () => {
+  const known = new Set((resume.experience as any[]).flatMap(r => r.bullets.map((b: any) => b.id)));
+  const sel = selectContent(resume, extractKeywords(JD_STREAMING, tags), 'data');
+  for (const r of sel.roles) for (const s of r.selected) {
+    assert.ok(known.has(s.item.id), `unknown bullet ${s.item.id}`);
+  }
+});
+check('every role stays within its bullet budget', () => {
+  const sel = selectContent(resume, extractKeywords(JD_FRONTEND, tags), 'fullstack');
+  const budget: number[] = resume.meta.bullets_per_role;
+  sel.roles.forEach((r, i) => {
+    assert.ok(r.selected.length <= budget[Math.min(i, budget.length - 1)]!,
+      `role ${i} has ${r.selected.length}`);
+  });
 });
 
 await Promise.all(pending);

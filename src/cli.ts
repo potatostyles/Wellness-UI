@@ -11,6 +11,8 @@ import { closeBrowser, contextFor, statePathFor } from './apply/browser.js';
 import { sleep } from './sources/http.js';
 import { extractPdfText, draftProfile, resumePath } from './ingest/resume.js';
 import { generateOutreach } from './outreach/index.js';
+import { tailorForJob, tailorBase, loadResume } from './tailor/index.js';
+import { getJob as getJobRow } from './store/db.js';
 import { outreachQueue, markOutreach, funnel } from './store/db.js';
 import { usingRealChrome } from './apply/browser.js';
 import { existsSync } from 'node:fs';
@@ -196,6 +198,35 @@ function showFunnel(): void {
   console.log('\nThis is the only number that tells you whether any of this is working.');
 }
 
+async function runTailor(): Promise<void> {
+  const family = args.find(a => a.startsWith('--family='))?.split('=')[1];
+  const jobId = args.find(a => !a.startsWith('--'));
+
+  if (!jobId) {
+    const r = await tailorBase(family ?? 'backend');
+    console.log(`base resume (${r.family}) → ${r.pdfPath}`);
+    return;
+  }
+
+  const job = getJobRow(jobId);
+  if (!job) { console.log(`no job ${jobId}`); return; }
+
+  const r = await tailorForJob(job);
+  console.log(`\n${job.company} — ${job.title}`);
+  console.log(`family: ${r.family}`);
+  console.log(`JD keywords matched: ${r.keywords.tags.join(', ') || '(none)'}`);
+  console.log(`covered by resume:   ${r.selection.covered.join(', ') || '(none)'}`);
+  if (r.selection.uncovered.length) {
+    console.log(`NOT covered:         ${r.selection.uncovered.join(', ')}`);
+  }
+  if (r.keywords.missing.length) {
+    console.log(`\nThis JD asks for things nothing in resume.yaml backs:`);
+    console.log(`  ${r.keywords.missing.join(', ')}`);
+    console.log(`  Add them to resume.yaml only if they are genuinely true.`);
+  }
+  console.log(`\n→ ${r.pdfPath}`);
+}
+
 /** Print the command that starts a Chrome the bot can attach to. */
 function chromeHelp(): void {
   const dir = `${homedir()}/.applybot-chrome`;
@@ -266,6 +297,10 @@ applybot — continuous discovery + assisted applications
   sent <id>              mark one as sent
   replied <id> [note]    mark one as replied
   funnel                 reply rates by channel — whether this is working
+
+ Resume:
+  tailor [job-id]        build a resume aimed at one job (omit id for a base variant)
+  tailor --family=data   base variant for a role family
   discover [--verbose]  one crawl: fetch, normalize, score, queue
   queue                 print the review queue
   apply                 process approved (and, in hybrid/full_auto, eligible) applications
@@ -288,6 +323,7 @@ switch (cmd) {
   case 'doctor': doctor(); break;
   case 'ingest-resume': await ingestResume(); break;
   case 'outreach': await runOutreach(); break;
+  case 'tailor': await runTailor(); break;
   case 'drafts': showOutreach(); break;
   case 'sent': markOutreach(String(args[0]), 'sent'); console.log('marked sent.'); break;
   case 'replied': markOutreach(String(args[0]), 'replied', args.slice(1).join(' ')); console.log('marked replied.'); break;

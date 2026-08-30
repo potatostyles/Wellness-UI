@@ -82,6 +82,40 @@ experience that is not in `profile.yaml`, because an invented project falls apar
 call. Without `ANTHROPIC_API_KEY` it falls back to a plain template rather than writing
 something generic and confident.
 
+### Tailored resumes
+
+One resume cannot serve a Kafka pipeline req, an Angular portal req and a platform req. But
+maintaining three by hand means all three go stale. So `config/resume.yaml` holds **every true
+bullet once**, tagged, and the tailor picks the subset that fits each job.
+
+```bash
+npm run bot -- tailor <job-id>       # a resume aimed at one posting
+npm run bot -- tailor --family=data  # a base variant, no specific job
+```
+
+It reads the job description, matches it against a **controlled vocabulary** of technical terms
+(free-text noun extraction pulls out "opportunity" and "culture" and then lets that drive
+selection), scores each bullet on keyword overlap plus intrinsic strength, and renders a PDF.
+Applications submitted through the bot use the tailored version automatically, falling back to
+`assets/resume.pdf` if anything fails.
+
+**The tailor only selects, orders and trims.** It never rewrites a bullet and never adds one.
+`resume.yaml` is the single place a claim can enter a resume, which means the honesty guarantee
+is one file you can read top to bottom — not something you have to trust a model about. There is
+deliberately no "rephrase for the JD" mode.
+
+It also tells you what it *couldn't* cover:
+
+```
+JD keywords matched: java, spring-boot, kafka, aws, sql, scale
+covered by resume:   java, spring-boot, kafka, scale
+NOT covered:         aws, sql
+```
+
+That gap list is the useful output. Knowing a req wants AWS you can't back is worth more than a
+quietly weaker resume — either add it to `resume.yaml` because it's true, or spend the daily
+quota elsewhere.
+
 ### Measuring it
 
 ```bash
@@ -247,6 +281,7 @@ src/
   apply/       Playwright: form introspection, fill planning, submission
   web/         local review UI
   outreach/    contact discovery + message drafting
+  tailor/      JD keyword extraction, bullet selection, PDF rendering
   pipeline/    the discover crawl
 ```
 
