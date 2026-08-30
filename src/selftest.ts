@@ -11,15 +11,28 @@ import { normalizeJob } from './normalize/index.js';
 import { scoreJob } from './filter/score.js';
 import { parsePostedComp } from './normalize/comp.js';
 import { classifyRole, isEngineeringRole } from './normalize/roleFamily.js';
+import { searchHints, naukriRecruiter } from './outreach/contacts.js';
+import { draftMessage, LIMITS } from './outreach/draft.js';
+import type { JobRow } from './store/db.js';
 import type { RawJob } from './types.js';
 
 const policy = loadPolicy();
 const bands = loadCompBands();
 let pass = 0, fail = 0;
 
-function check(name: string, fn: () => void): void {
-  try { fn(); pass++; console.log(`  ok   ${name}`); }
-  catch (err) { fail++; console.log(`  FAIL ${name}\n       ${(err as Error).message}`); }
+const pending: Array<Promise<void>> = [];
+function check(name: string, fn: () => void | Promise<void>): void {
+  try {
+    const r = fn();
+    if (r instanceof Promise) {
+      pending.push(r.then(
+        () => { pass++; console.log(`  ok   ${name}`); },
+        (err: Error) => { fail++; console.log(`  FAIL ${name}\n       ${err.message}`); },
+      ));
+      return;
+    }
+    pass++; console.log(`  ok   ${name}`);
+  } catch (err) { fail++; console.log(`  FAIL ${name}\n       ${(err as Error).message}`); }
 }
 
 const job = (over: Partial<RawJob>): RawJob => ({
@@ -156,5 +169,50 @@ check('a low posted salary is rejected even at a good company', () => {
   assert.match(r.rejectReason!, /below 35 LPA floor/);
 });
 
+console.log('\nOutreach');
+
+const jobRow = (over: Partial<JobRow> = {}): JobRow => ({
+  id: 'j1', company: 'Atlassian', title: 'Software Engineer II', level: 'SWE2',
+  location_raw: 'Hyderabad, India', location_id: 'hyderabad', is_remote: 0,
+  min_years: 3, comp_mid: 74, comp_source: 'inferred', score: 12.5, reasons: '[]',
+  url: 'https://x/1', apply_url: 'https://x/1', apply_tier: 'a',
+  description: 'Build distributed services.', posted_at: null,
+  discovered_at: new Date().toISOString(), ...over,
+});
+
+check('search hints target the manager before the recruiter', () => {
+  const hints = searchHints(jobRow());
+  assert.equal(hints[0]!.role, 'hiring_manager');
+  assert.ok(hints.some(h => h.role === 'recruiter'));
+});
+check('search hints pick the stack from the title', () => {
+  const hints = searchHints(jobRow({ title: 'AI Engineer II' }));
+  assert.match(hints[0]!.profileUrl!, /machine\+?%?20?learning|machine%20learning/i);
+});
+check('search hints are marked search_only, never confirmed', () => {
+  assert.ok(searchHints(jobRow()).every(h => h.confidence === 'search_only'));
+});
+check('a named Naukri recruiter is picked up', () => {
+  const c = naukriRecruiter(jobRow({ description: 'Great role.\nRecruiter: Priya Sharma\nApply now.' }));
+  assert.equal(c?.name, 'Priya Sharma');
+});
+check('no name means no fabricated contact', () => {
+  assert.equal(naukriRecruiter(jobRow({ description: 'Great role. Apply now.' })), null);
+});
+check('template fallback respects the 300-char connection limit', async () => {
+  const before = process.env['ANTHROPIC_API_KEY'];
+  delete process.env['ANTHROPIC_API_KEY'];
+  const d = await draftMessage(jobRow(), searchHints(jobRow())[0]!, 'connection_note',
+    { experience: { current_title: 'Software Engineer', total_years: 3, primary_skills: ['Java', 'Kubernetes', 'AWS'] } });
+  assert.ok(d.body.length <= LIMITS.connection_note, `${d.body.length} chars`);
+  assert.equal(d.grounded, false);
+  if (before) process.env['ANTHROPIC_API_KEY'] = before;
+});
+check('template never emits placeholder brackets', async () => {
+  const d = await draftMessage(jobRow(), searchHints(jobRow())[0]!, 'inmail', { experience: {} });
+  assert.doesNotMatch(d.body, /\[[A-Za-z ]+\]/);
+});
+
+await Promise.all(pending);
 console.log(`\n${pass} passed, ${fail} failed\n`);
 process.exit(fail ? 1 : 0);

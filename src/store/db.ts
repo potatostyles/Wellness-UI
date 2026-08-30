@@ -59,6 +59,34 @@ CREATE TABLE IF NOT EXISTS events (
   detail TEXT
 );
 
+CREATE TABLE IF NOT EXISTS contacts (
+  id TEXT PRIMARY KEY,
+  job_id TEXT NOT NULL REFERENCES jobs(id),
+  name TEXT,
+  role TEXT,                    -- recruiter | hiring_manager | unknown
+  title TEXT,
+  profile_url TEXT,
+  source TEXT NOT NULL,         -- linkedin_posting | naukri_posting | search_hint
+  confidence TEXT NOT NULL,     -- confirmed | likely | search_only
+  found_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contacts_job ON contacts(job_id);
+
+CREATE TABLE IF NOT EXISTS outreach (
+  id TEXT PRIMARY KEY,
+  job_id TEXT NOT NULL REFERENCES jobs(id),
+  contact_id TEXT REFERENCES contacts(id),
+  channel TEXT NOT NULL,        -- connection_note | inmail | naukri | email
+  body TEXT NOT NULL,
+  status TEXT NOT NULL,         -- drafted | sent | replied | no_reply | skipped
+  created_at TEXT NOT NULL,
+  sent_at TEXT,
+  replied_at TEXT,
+  outcome TEXT,                 -- free text: what came back
+  UNIQUE(job_id, contact_id, channel)
+);
+CREATE INDEX IF NOT EXISTS idx_outreach_status ON outreach(status);
+
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   started_at TEXT NOT NULL,
@@ -207,6 +235,106 @@ export function finishRun(id: number, discovered: number, queued: number, errors
     .run(new Date().toISOString(), discovered, queued, JSON.stringify(errors), id);
 }
 
+// --- contacts & outreach ---------------------------------------------------
+
+export interface ContactRow {
+  id: string; job_id: string; name: string | null; role: string | null;
+  title: string | null; profile_url: string | null; source: string;
+  confidence: string; found_at: string;
+}
+
+export function upsertContact(c: Omit<ContactRow, 'id' | 'found_at'>): string {
+  const existing = db.prepare(
+    'SELECT id FROM contacts WHERE job_id = ? AND IFNULL(profile_url, name) IS ?'
+  ).get(c.job_id, c.profile_url ?? c.name) as { id: string } | undefined;
+  if (existing) return existing.id;
+
+  const id = randomUUID();
+  db.prepare(`INSERT INTO contacts (id, job_id, name, role, title, profile_url, source, confidence, found_at)
+              VALUES (?,?,?,?,?,?,?,?,?)`)
+    .run(id, c.job_id, c.name, c.role, c.title, c.profile_url, c.source, c.confidence, new Date().toISOString());
+  return id;
+}
+
+export const contactsForJob = (jobId: string) =>
+  db.prepare('SELECT * FROM contacts WHERE job_id = ?').all(jobId) as ContactRow[];
+
+export interface OutreachRow {
+  id: string; job_id: string; contact_id: string | null; channel: string;
+  body: string; status: string; created_at: string; sent_at: string | null;
+  replied_at: string | null; outcome: string | null;
+}
+
+export function createOutreach(o: {
+  job_id: string; contact_id: string | null; channel: string; body: string;
+}): string {
+  const id = randomUUID();
+  db.prepare(`INSERT INTO outreach (id, job_id, contact_id, channel, body, status, created_at)
+              VALUES (?,?,?,?,?,'drafted',?)
+              ON CONFLICT(job_id, contact_id, channel) DO UPDATE SET body=excluded.body`)
+    .run(id, o.job_id, o.contact_id, o.channel, o.body, new Date().toISOString());
+  const row = db.prepare(
+    'SELECT id FROM outreach WHERE job_id=? AND IFNULL(contact_id,\'\')=IFNULL(?,\'\') AND channel=?'
+  ).get(o.job_id, o.contact_id, o.channel) as { id: string };
+  return row.id;
+}
+
+export function markOutreach(id: string, status: string, outcome?: string): void {
+  const now = new Date().toISOString();
+  db.prepare(`UPDATE outreach SET status=?,
+              sent_at = CASE WHEN ?='sent' THEN ? ELSE sent_at END,
+              replied_at = CASE WHEN ?='replied' THEN ? ELSE replied_at END,
+              outcome = COALESCE(?, outcome)
+              WHERE id=?`)
+    .run(status, status, now, status, now, outcome ?? null, id);
+}
+
+/** The outreach queue, joined to its job and contact. */
+export const outreachQueue = (status = 'drafted') =>
+  db.prepare(`
+    SELECT o.id as outreach_id, o.channel, o.body, o.status, o.created_at,
+           c.name as contact_name, c.title as contact_title, c.role as contact_role,
+           c.profile_url, c.confidence,
+           j.company, j.title, j.location_raw, j.comp_mid, j.score, j.url
+    FROM outreach o
+    JOIN jobs j ON j.id = o.job_id
+    LEFT JOIN contacts c ON c.id = o.contact_id
+    WHERE o.status = ?
+    ORDER BY j.score DESC
+  `).all(status) as Array<Record<string, any>>;
+
+export const getOutreach = (id: string) =>
+  db.prepare('SELECT * FROM outreach WHERE id = ?').get(id) as OutreachRow | undefined;
+
+/** Jobs worth reaching out about: queued or already applied, no outreach yet. */
+export const outreachCandidates = (limit = 20) =>
+  db.prepare(`
+    SELECT j.* FROM jobs j
+    JOIN applications a ON a.job_id = j.id
+    LEFT JOIN outreach o ON o.job_id = j.id
+    WHERE j.rejected = 0 AND o.id IS NULL
+      AND a.status IN ('queued','handoff','submitted','approved')
+    ORDER BY j.score DESC LIMIT ?
+  `).all(limit) as JobRow[];
+
+/**
+ * The feedback loop. Without this you cannot tell whether any of this works --
+ * which channel, which company tier, which comp band actually replies.
+ */
+export function funnel(): Array<Record<string, unknown>> {
+  return db.prepare(`
+    SELECT
+      CASE WHEN o.id IS NULL THEN 'applied only' ELSE o.channel END as channel,
+      COUNT(*) as n,
+      SUM(CASE WHEN o.status='sent' OR o.status='replied' THEN 1 ELSE 0 END) as sent,
+      SUM(CASE WHEN o.status='replied' THEN 1 ELSE 0 END) as replied
+    FROM applications a
+    LEFT JOIN outreach o ON o.job_id = a.job_id
+    WHERE a.status IN ('submitted','handoff','approved')
+    GROUP BY 1 ORDER BY n DESC
+  `).all() as Array<Record<string, unknown>>;
+}
+
 export function stats(): Record<string, number> {
   const row = db.prepare(`
     SELECT
@@ -215,7 +343,10 @@ export function stats(): Record<string, number> {
       (SELECT COUNT(*) FROM applications WHERE status='queued') as queued,
       (SELECT COUNT(*) FROM applications WHERE status='submitted') as submitted,
       (SELECT COUNT(*) FROM applications WHERE status='handoff') as handoff,
-      (SELECT COUNT(*) FROM applications WHERE status='failed') as failed
+      (SELECT COUNT(*) FROM applications WHERE status='failed') as failed,
+      (SELECT COUNT(*) FROM outreach WHERE status='drafted') as outreach_drafted,
+      (SELECT COUNT(*) FROM outreach WHERE status='sent') as outreach_sent,
+      (SELECT COUNT(*) FROM outreach WHERE status='replied') as outreach_replied
   `).get() as Record<string, number>;
   return row;
 }

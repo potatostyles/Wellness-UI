@@ -1,11 +1,18 @@
 import express from 'express';
 import { existsSync } from 'node:fs';
-import { reviewQueue, stats, updateApplication, getApplication, listApplications } from '../store/db.js';
+import { reviewQueue, stats, updateApplication, getApplication, listApplications,
+         outreachQueue, markOutreach, funnel } from '../store/db.js';
 import { loadPolicy } from '../config.js';
 import { applyToJob } from '../apply/index.js';
 
 const esc = (s: unknown) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const NAV = (on: string) => `<nav>
+  <a href="/" class="${on === 'queue' ? 'on' : ''}">Applications</a>
+  <a href="/outreach" class="${on === 'outreach' ? 'on' : ''}">Outreach</a>
+  <a href="/funnel" class="${on === 'funnel' ? 'on' : ''}">Funnel</a>
+</nav>`;
 
 function page(body: string): string {
   return `<!doctype html><html><head><meta charset="utf-8">
@@ -33,6 +40,18 @@ function page(body: string): string {
                   background:var(--bg); color:var(--fg); cursor:pointer; text-decoration:none; }
   button.go { background:var(--acc); color:#fff; border-color:var(--acc); }
   .empty { color:var(--mut); padding:2rem 0; }
+  nav { margin-bottom:1.25rem; display:flex; gap:1rem; }
+  nav a { color:var(--mut); text-decoration:none; border-bottom:2px solid transparent; padding-bottom:2px; }
+  nav a.on { color:var(--fg); border-color:var(--acc); }
+  .msg { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line);
+         border-radius:8px; padding:.75rem; margin:.6rem 0; font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .who { font-weight:600; }
+  .chip { font-size:.7rem; text-transform:uppercase; letter-spacing:.04em;
+          border-radius:4px; padding:.1rem .4rem; border:1px solid var(--line); color:var(--mut); }
+  .len { float:right; color:var(--mut); font-size:.75rem; }
+  table { border-collapse:collapse; width:100%; max-width:640px; }
+  th,td { text-align:left; padding:.4rem .8rem .4rem 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  th { color:var(--mut); font-weight:500; font-size:.8rem; }
 </style></head><body>${body}</body></html>`;
 }
 
@@ -68,6 +87,7 @@ export function startWeb(port: number): void {
     }).join('');
 
     res.send(page(`
+      ${NAV('queue')}
       <h1>applybot — review queue</h1>
       <div class="stats">
         mode <b>${esc(policy.mode)}</b> ·
@@ -76,6 +96,84 @@ export function startWeb(port: number): void {
         ${s['handoff']} manual · ${s['failed']} failed
       </div>
       ${rows || '<div class="empty">Queue is empty. Run <code>npm run bot -- discover</code>.</div>'}
+    `));
+  });
+
+  app.get('/outreach', (_req, res) => {
+    const q = outreachQueue('drafted');
+    const s = stats();
+
+    const rows = q.map(o => {
+      const named = Boolean(o['contact_name']);
+      const who = named
+        ? `${esc(o['contact_name'])}${o['contact_title'] ? ` — ${esc(o['contact_title'])}` : ''}`
+        : `${esc(o['contact_title'] ?? 'unknown')}`;
+      const body = String(o['body'] ?? '');
+      const action = named ? 'Open profile ↗' : 'Search LinkedIn ↗';
+      return `<div class="job">
+        <div class="top">
+          <div><span class="title">${esc(o['title'])}</span> <span class="co">${esc(o['company'])}</span></div>
+          <div class="score">${o['score']}</div>
+        </div>
+        <div class="meta">
+          <span class="who">${who}</span>
+          <span class="chip">${esc(o['confidence'])}</span>
+          <span class="chip">${esc(o['channel'])}</span>
+        </div>
+        <div class="msg" id="m-${esc(o['outreach_id'])}">${esc(body)}<span class="len">${body.length} chars</span></div>
+        <div class="actions">
+          ${o['profile_url'] ? `<a class="btn" href="${esc(o['profile_url'])}" target="_blank" rel="noopener">${action}</a>` : ''}
+          <a class="btn" href="${esc(o['url'])}" target="_blank" rel="noopener">Posting ↗</a>
+          <button onclick="copyMsg('${esc(o['outreach_id'])}')">Copy message</button>
+          <form method="post" action="/outreach/sent/${esc(o['outreach_id'])}" style="display:inline"><button class="go">Mark sent</button></form>
+          <form method="post" action="/outreach/skip/${esc(o['outreach_id'])}" style="display:inline"><button>Skip</button></form>
+        </div>
+      </div>`;
+    }).join('');
+
+    res.send(page(`
+      ${NAV('outreach')}
+      <h1>Outreach</h1>
+      <div class="stats">
+        ${s['outreach_drafted']} drafted · ${s['outreach_sent']} sent · ${s['outreach_replied']} replied
+        &nbsp;·&nbsp; nothing here is sent automatically — you send it
+      </div>
+      ${rows || '<div class="empty">No drafts. Run <code>npm run bot -- outreach</code>.</div>'}
+      <script>
+        function copyMsg(id) {
+          const el = document.getElementById('m-' + id).cloneNode(true);
+          el.querySelector('.len')?.remove();
+          navigator.clipboard.writeText(el.textContent.trim());
+          event.target.textContent = 'Copied';
+          setTimeout(() => { event.target.textContent = 'Copy message'; }, 1500);
+        }
+      </script>
+    `));
+  });
+
+  app.post('/outreach/sent/:id', (req, res) => {
+    markOutreach(String(req.params['id']), 'sent');
+    res.redirect('/outreach');
+  });
+  app.post('/outreach/skip/:id', (req, res) => {
+    markOutreach(String(req.params['id']), 'skipped');
+    res.redirect('/outreach');
+  });
+
+  app.get('/funnel', (_req, res) => {
+    const rows = funnel();
+    const body = rows.map(r => {
+      const sent = Number(r['sent'] ?? 0), replied = Number(r['replied'] ?? 0);
+      const rate = sent > 0 ? `${((replied / sent) * 100).toFixed(1)}%` : '—';
+      return `<tr><td>${esc(r['channel'])}</td><td>${r['n']}</td><td>${sent}</td><td>${replied}</td><td>${rate}</td></tr>`;
+    }).join('');
+    res.send(page(`
+      ${NAV('funnel')}
+      <h1>Funnel</h1>
+      <div class="stats">Reply rate by channel. The only number that says whether this is working.</div>
+      ${rows.length
+        ? `<table><tr><th>channel</th><th>applied</th><th>sent</th><th>replied</th><th>reply rate</th></tr>${body}</table>`
+        : '<div class="empty">No applications yet — nothing to measure.</div>'}
     `));
   });
 

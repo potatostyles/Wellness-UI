@@ -41,6 +41,57 @@ saving a few clicks. So the two adapters are built differently on purpose:
 Applying on either is a click you make yourself, from your own browser, on a posting the bot
 already found and ranked for you.
 
+### Outreach: drafted here, sent by you
+
+Cold-applying is the weakest channel available to you. Reaching the person who owns the
+requisition is the strongest. So the bot finds who that is and writes the message — and stops
+there.
+
+```bash
+npm run bot -- outreach --limit=10
+```
+
+For each of your top-scoring jobs it works out who to contact, in confidence order:
+
+1. **`confirmed`** — LinkedIn's public job page sometimes names the person who posted the role
+   (the "hiring team" block). That is the best contact there is: demonstrably attached to *this*
+   requisition. Read from the same logged-out page as the discovery adapter — no session, no cookies.
+2. **`likely`** — a recruiter named in the body of a Naukri posting.
+3. **`search_only`** — nobody named, which is the common case. You get targeted LinkedIn people
+   searches instead, ordered by who is worth reaching: the engineering manager for that stack
+   first, generic recruiters after. About fifteen seconds of clicking.
+
+Then it drafts the message, in the right shape for the channel (a LinkedIn connection note is
+capped at 300 characters; an InMail or email can breathe). Review them at
+**http://localhost:7777/outreach** — one button copies the message, another opens the profile or
+the search. Mark it sent and it enters the funnel.
+
+**Why it does not send.** Automated messaging is what gets LinkedIn accounts restricted, and it
+would be the account you are job-hunting with. It is also self-defeating: the entire value of
+this channel is that a real person wrote something specific to a real requisition, and the moment
+it becomes automated volume it converts like the cold applications you are trying to escape.
+Drafting is the expensive part and the bot does that. Sending is ten seconds and a human should
+do it.
+
+Message quality is the whole game, so the drafter refuses the things that make outreach
+invisible: no "I hope this finds you well", no "excited about this opportunity", no flattery
+about the company being an innovator, no `[Name]` placeholders. It must open with something
+concrete from the actual job description, connect one specific fact from your profile to it, and
+end with one small ask. The same grounding rule as everywhere else applies — it may not claim
+experience that is not in `profile.yaml`, because an invented project falls apart on the first
+call. Without `ANTHROPIC_API_KEY` it falls back to a plain template rather than writing
+something generic and confident.
+
+### Measuring it
+
+```bash
+npm run bot -- funnel
+```
+
+Reply rate by channel, over applications you actually sent. This is the number that tells you
+whether any of this is working — and the reason to bother marking things sent. If cold applies
+sit near zero and outreach does not, that is your answer about where to spend the time.
+
 ### Two things that will bite you
 
 **Volume is not your friend.** Recruiters at Amazon and Google can see how many open
@@ -98,6 +149,11 @@ npm test                     # filter logic against fixtures
 ```bash
 npm run bot -- discover --verbose   # one crawl
 npm run bot -- queue                # what's waiting on you
+npm run bot -- outreach             # find contacts + draft messages for your top jobs
+npm run bot -- drafts               # print the drafts
+npm run bot -- sent <id>            # mark one sent
+npm run bot -- replied <id> [note]  # mark one replied
+npm run bot -- funnel               # reply rates by channel
 npm run bot -- run --every=60       # the loop: discover + apply + review UI on :7777
 ```
 
@@ -190,6 +246,7 @@ src/
   answers/     answer bank + grounded free-form drafting
   apply/       Playwright: form introspection, fill planning, submission
   web/         local review UI
+  outreach/    contact discovery + message drafting
   pipeline/    the discover crawl
 ```
 
@@ -209,6 +266,11 @@ board means a new adapter in `src/sources/` registered in its `index.ts`.
   parsing is regex over HTML and will need a look when their markup shifts.
 - LinkedIn guest cards carry no job description, so those postings cannot be filtered on years
   of experience. They surface for review rather than being auto-judged.
+- The LinkedIn hiring-team block is present on only some postings, and the parse is regex over
+  public HTML. When it misses you fall back to search hints, which is the normal path anyway.
+- No email address discovery. Guessing `first.last@company.com` and verifying it at scale is
+  cold-outreach spam tooling regardless of intent; if you already have someone's address, the
+  `email` channel drafts for it.
 - Confirmation detection after submit is text-matching ("thank you", "application received").
   If it does not match, the application is marked `failed` rather than `submitted` — check the
   screenshot before re-trying, since it may well have gone through.

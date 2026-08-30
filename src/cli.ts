@@ -10,6 +10,8 @@ import { notifyQueue, notify, notifyEnabled } from './notify/telegram.js';
 import { closeBrowser, contextFor, statePathFor } from './apply/browser.js';
 import { sleep } from './sources/http.js';
 import { extractPdfText, draftProfile, resumePath } from './ingest/resume.js';
+import { generateOutreach } from './outreach/index.js';
+import { outreachQueue, markOutreach, funnel } from './store/db.js';
 import { usingRealChrome } from './apply/browser.js';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -155,6 +157,45 @@ A wrong total_years here is a false claim on a real application, so it is the
 one number this tool will never infer for you.`);
 }
 
+async function runOutreach(): Promise<void> {
+  const limit = Number(args.find(a => a.startsWith('--limit='))?.split('=')[1] ?? 10);
+  const r = await generateOutreach({ limit, verbose: args.includes('--verbose') });
+  if (r.jobs === 0) {
+    console.log('No candidates. Run `discover` first — outreach draws from jobs already in the queue.');
+    return;
+  }
+  console.log(`\n${r.jobs} job(s) · ${r.contacts} contact lead(s) · ${r.drafts} draft(s)`);
+  console.log(`Review and send: http://localhost:${process.env['WEB_PORT'] ?? 7777}/outreach`);
+}
+
+function showOutreach(): void {
+  const q = outreachQueue(String(args[0] ?? 'drafted'));
+  if (!q.length) { console.log('Nothing drafted. Run `outreach`.'); return; }
+  for (const o of q) {
+    const who = o['contact_name']
+      ? `${o['contact_name']}${o['contact_title'] ? ` (${o['contact_title']})` : ''}`
+      : `[search] ${o['contact_title'] ?? 'unknown'}`;
+    console.log(`\n${'-'.repeat(70)}`);
+    console.log(`${o['company']} — ${o['title']}   score ${o['score']}`);
+    console.log(`to: ${who}  ·  ${o['confidence']}  ·  ${o['channel']}`);
+    if (o['profile_url']) console.log(`    ${o['profile_url']}`);
+    console.log(`\n${String(o['body']).split('\n').map(l => '  ' + l).join('\n')}`);
+    console.log(`\n  mark sent:  npm run bot -- sent ${o['outreach_id']}`);
+  }
+}
+
+function showFunnel(): void {
+  const rows = funnel();
+  if (!rows.length) { console.log('No applications yet — nothing to measure.'); return; }
+  console.log('\nchannel              applied   sent  replied   reply rate');
+  for (const r of rows) {
+    const sent = Number(r['sent'] ?? 0), replied = Number(r['replied'] ?? 0);
+    const rate = sent > 0 ? `${((replied / sent) * 100).toFixed(1)}%` : '—';
+    console.log(`${String(r['channel']).padEnd(20)} ${String(r['n']).padStart(7)} ${String(sent).padStart(6)} ${String(replied).padStart(8)} ${rate.padStart(12)}`);
+  }
+  console.log('\nThis is the only number that tells you whether any of this is working.');
+}
+
 /** Print the command that starts a Chrome the bot can attach to. */
 function chromeHelp(): void {
   const dir = `${homedir()}/.applybot-chrome`;
@@ -218,6 +259,13 @@ applybot — continuous discovery + assisted applications
   doctor                check config, profile completeness, integrations
   ingest-resume         read assets/resume.pdf and draft profile fields
   chrome                how to attach the bot to your own Chrome session
+
+ Outreach — find who owns the req and draft the message:
+  outreach [--limit=10]  find contacts + draft messages for your top jobs
+  drafts [status]        print the drafted messages (default: drafted)
+  sent <id>              mark one as sent
+  replied <id> [note]    mark one as replied
+  funnel                 reply rates by channel — whether this is working
   discover [--verbose]  one crawl: fetch, normalize, score, queue
   queue                 print the review queue
   apply                 process approved (and, in hybrid/full_auto, eligible) applications
@@ -239,6 +287,11 @@ switch (cmd) {
   case 'verify-sources': await verifySources(); break;
   case 'doctor': doctor(); break;
   case 'ingest-resume': await ingestResume(); break;
+  case 'outreach': await runOutreach(); break;
+  case 'drafts': showOutreach(); break;
+  case 'sent': markOutreach(String(args[0]), 'sent'); console.log('marked sent.'); break;
+  case 'replied': markOutreach(String(args[0]), 'replied', args.slice(1).join(' ')); console.log('marked replied.'); break;
+  case 'funnel': showFunnel(); break;
   case 'chrome': chromeHelp(); break;
   case 'discover': await runDiscover(); break;
   case 'queue': showQueue(); break;
