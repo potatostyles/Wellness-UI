@@ -15,6 +15,7 @@ import { searchHints, naukriRecruiter } from './outreach/contacts.js';
 import { draftMessage, LIMITS } from './outreach/draft.js';
 import type { JobRow } from './store/db.js';
 import { loadResume, extractKeywords, allResumeTags, selectContent } from './tailor/index.js';
+import { pickSummary } from './tailor/select.js';
 import type { RawJob } from './types.js';
 
 const policy = loadPolicy();
@@ -219,15 +220,24 @@ console.log('\nResume tailoring');
 const resume = loadResume();
 const tags = allResumeTags(resume);
 
-const JD_STREAMING = `We are hiring a backend engineer to build distributed data pipelines.
-  You will work with Kafka and Spark on high-throughput real-time streaming systems at scale.
-  Requirements: 3+ years of experience, strong Java, experience with AWS and PostgreSQL.`;
-const JD_FRONTEND = `Full stack engineer to build our customer portal in Angular and TypeScript,
-  backed by Spring Boot REST APIs. You will own CI/CD with Jenkins. 3+ years of experience.`;
+const JD_GENAI = `We are hiring an AI Engineer to build LLM-powered products.
+  You will work on retrieval augmented generation, vector search and prompt engineering,
+  with guardrails against prompt injection. Python required, AWS a plus. 3+ years experience.`;
+const JD_STREAMING = `Backend engineer for distributed data pipelines. Kafka and Apache Spark
+  on high-throughput real-time streaming at scale, plus ETL and batch processing on AWS Glue.
+  Requirements: 4+ years, strong Java, PostgreSQL.`;
+const JD_FRONTEND = `Full stack engineer to build our customer portal in React and TypeScript,
+  backed by Spring Boot REST APIs. You will own CI/CD. 3+ years of experience.`;
 
-check('extracts real technologies from a JD', () => {
+check('extracts GenAI vocabulary from an AI job description', () => {
+  const kw = extractKeywords(JD_GENAI, tags);
+  for (const t of ['llm', 'rag', 'ai-safety', 'python']) {
+    assert.ok(kw.tags.includes(t), `missing ${t} in [${kw.tags}]`);
+  }
+});
+check('extracts streaming and cloud vocabulary', () => {
   const kw = extractKeywords(JD_STREAMING, tags);
-  for (const t of ['kafka', 'spark', 'streaming', 'java', 'scale']) {
+  for (const t of ['kafka', 'spark', 'streaming', 'glue', 'etl', 'java']) {
     assert.ok(kw.tags.includes(t), `missing ${t} in [${kw.tags}]`);
   }
 });
@@ -235,36 +245,45 @@ check('does not fire "ai" inside ordinary words', () => {
   const kw = extractKeywords('We need someone available and detail-oriented.', tags);
   assert.equal(kw.tags.includes('ai'), false);
 });
-check('reports JD asks the resume cannot back', () => {
+check('AWS is no longer reported as a gap', () => {
   const kw = extractKeywords(JD_STREAMING, tags);
-  // resume.yaml has no AWS or SQL bullets, so both must surface as gaps.
-  assert.ok(kw.missing.includes('aws'), `missing gaps: ${kw.missing}`);
+  assert.equal(kw.missing.includes('aws'), false, `gaps: ${kw.missing}`);
 });
-check('a streaming JD surfaces the Kafka project', () => {
-  const kw = extractKeywords(JD_STREAMING, tags);
-  const sel = selectContent(resume, kw, 'data');
+check('a GenAI JD leads with the LiveLens bullets', () => {
+  const sel = selectContent(resume, extractKeywords(JD_GENAI, tags), 'ai_ml');
+  const top2 = sel.roles[0]!.selected.slice(0, 2).map(x => x.item.id);
+  assert.ok(top2.includes('livelens'), `got ${top2}`);
+  assert.ok(top2.includes('llm-entitlements'), `got ${top2}`);
+});
+check('a streaming JD leads with Kafka and pipelines instead', () => {
+  const sel = selectContent(resume, extractKeywords(JD_STREAMING, tags), 'data');
+  const top2 = sel.roles[0]!.selected.slice(0, 2).map(x => x.item.id);
+  assert.ok(top2.includes('kafka-reconciliation'), `got ${top2}`);
   assert.equal(sel.projects[0]!.item.id, 'twitter-streaming');
 });
-check('a frontend JD surfaces the Angular dashboard instead', () => {
-  const kw = extractKeywords(JD_FRONTEND, tags);
-  const sel = selectContent(resume, kw, 'fullstack');
-  assert.equal(sel.projects[0]!.item.id, 'utility-dashboard');
-});
-check('the two JDs really produce different bullet orders', () => {
-  const a = selectContent(resume, extractKeywords(JD_STREAMING, tags), 'data');
-  const b = selectContent(resume, extractKeywords(JD_FRONTEND, tags), 'fullstack');
-  const ids = (s: ReturnType<typeof selectContent>) => s.roles[0]!.selected.map(x => x.item.id).join(',');
-  assert.notEqual(ids(a), ids(b), `both produced ${ids(a)}`);
-});
-check('a frontend JD ranks the Angular delivery bullet top', () => {
+check('a frontend JD surfaces the React dashboard', () => {
   const sel = selectContent(resume, extractKeywords(JD_FRONTEND, tags), 'fullstack');
-  assert.equal(sel.roles[0]!.selected[0]!.item.id, 'stack-delivery');
+  assert.equal(sel.projects[0]!.item.id, 'governance-dashboard');
+});
+check('the three JDs really produce different bullet orders', () => {
+  const ids = (jd: string, fam: string) =>
+    selectContent(resume, extractKeywords(jd, tags), fam).roles[0]!.selected.map(x => x.item.id).join(',');
+  const a = ids(JD_GENAI, 'ai_ml'), b = ids(JD_STREAMING, 'data'), c = ids(JD_FRONTEND, 'fullstack');
+  assert.notEqual(a, b, `genai and streaming both produced ${a}`);
+  assert.notEqual(b, c, `streaming and frontend both produced ${b}`);
+});
+check('every summary variant is non-empty', () => {
+  for (const fam of ['default', 'ai_ml', 'backend', 'platform', 'data', 'fullstack']) {
+    assert.ok(pickSummary(resume, fam).length > 40, `${fam} summary too short`);
+  }
 });
 check('selection never invents a bullet outside resume.yaml', () => {
   const known = new Set((resume.experience as any[]).flatMap(r => r.bullets.map((b: any) => b.id)));
-  const sel = selectContent(resume, extractKeywords(JD_STREAMING, tags), 'data');
-  for (const r of sel.roles) for (const s of r.selected) {
-    assert.ok(known.has(s.item.id), `unknown bullet ${s.item.id}`);
+  for (const jd of [JD_GENAI, JD_STREAMING, JD_FRONTEND]) {
+    const sel = selectContent(resume, extractKeywords(jd, tags), 'backend');
+    for (const r of sel.roles) for (const x of r.selected) {
+      assert.ok(known.has(x.item.id), `unknown bullet ${x.item.id}`);
+    }
   }
 });
 check('every role stays within its bullet budget', () => {

@@ -248,7 +248,8 @@ written them. Then flip to `hybrid`.
 Almost everything you will want to change lives in two files.
 
 **`config/policy.yaml`** — `roles.include` (which role families to chase), the YoE cap
-(`max_years_required: 4`), the city list with a per-city compensation gate, rate limits, and
+(`max_years_required: 6` — at 4 years of experience, "5+" and "6+" requisitions are worth
+contesting rather than filtering out), the city list with a per-city compensation gate, rate limits, and
 scoring weights.
 
 The floors currently read: **global 35 LPA**, which Hyderabad and remote-India inherit, with

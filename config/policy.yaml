@@ -15,7 +15,7 @@ mode: review_all
 # first and falls back to the description for generic titles like
 # "Software Engineer II". See src/normalize/roleFamily.ts.
 roles:
-  include: [backend, fullstack, ai_ml, platform, frontend, data, other]
+  include: [ai_ml, backend, data, platform, fullstack, frontend, other]
   # `other` is deliberately included: a lot of strong postings are titled just
   # "Software Engineer II" with no stack signal anywhere. Drop it if the queue
   # gets noisy.
@@ -50,7 +50,7 @@ level:
 # The core filter. "2+ / 3+ / 4+ years" is parsed out of the description body;
 # we keep anything whose MINIMUM demand is <= max_years_required.
 experience:
-  max_years_required: 4        # accept "2+", "3+", "4+". Reject "5+", "8-10 years".
+  max_years_required: 6        # at 4 YoE, "5+" and "6+" reqs are worth contesting.
   # If the posting states no YoE at all, fall back to the level inference
   # rather than rejecting -- a lot of Indian postings omit it entirely.
   on_missing: infer_from_level

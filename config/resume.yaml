@@ -1,10 +1,9 @@
 # ============================================================================
 # resume.yaml -- the bullet bank.
 #
-# One resume cannot serve a Java backend req and a full-stack req and a data
-# req. But writing three resumes by hand goes stale immediately. So this file
-# holds EVERY true bullet once, tagged, and the tailor picks the right subset
-# per job.
+# One resume cannot serve a GenAI req, a distributed-systems req and a platform
+# req. But writing three by hand means all three go stale. So this file holds
+# EVERY true bullet once, tagged, and the tailor picks the right subset per job.
 #
 # THE RULE: the tailor only SELECTS, ORDERS and TRIMS what is in this file. It
 # never writes a new claim. If a bullet is not true, delete it here -- there is
@@ -20,180 +19,185 @@
 
 meta:
   page_budget: 1
-  # Bullets kept per role when space is tight, most recent role first.
-  bullets_per_role: [5, 2, 1]
+  bullets_per_role: [5, 2, 2]
 
-# Picked by role family. Must stay factually true for every job it is sent to.
+headline: "Software Engineer · Distributed Systems · Java · GenAI · AWS"
+
 summary:
   default: >
-    Software engineer with 4 years at JP Morgan Chase building and shipping
-    backend services in Java and Spring Boot for a regulated privacy product,
-    including API design from specification through implementation.
+    Software Engineer II at JP Morgan Chase with 4 years building production
+    backend and GenAI systems in Java, Python and AWS -- including a
+    retrieval-augmented tool that cut incident investigation from 35 minutes to
+    under 30 seconds.
+  ai_ml: >
+    Engineer building production GenAI systems at JP Morgan Chase: a
+    retrieval-augmented assistant over live operational data that cut
+    investigation time from 35 minutes to under 30 seconds, with entitlement-aware
+    access control and prompt-injection mitigation at the architecture level.
+    AWS Certified Generative AI Developer - Professional.
   backend: >
-    Backend engineer with 4 years at JP Morgan Chase building Java and Spring
-    Boot services in a regulated environment -- API design from OpenAPI spec to
-    implementation, workflow automation at 2,000 requests/day, and production
-    support through blue-green releases.
-  fullstack: >
-    Full-stack engineer with 4 years at JP Morgan Chase across Spring Boot
-    services and Angular front ends, from API specification through UI delivery
-    and production support.
+    Software Engineer II at JP Morgan Chase with 4 years on distributed backend
+    systems in Java and Spring Boot -- Kafka event reconciliation, workflow
+    orchestration for a regulated privacy platform, and data pipelines handling
+    500K+ records per run on AWS.
   platform: >
-    Engineer with 4 years at JP Morgan Chase working across build and release
-    tooling -- Jenkins pipelines, blue-green deployments, static-analysis
-    remediation and platform version upgrades -- alongside Java service work.
+    Software Engineer II at JP Morgan Chase working across infrastructure and
+    delivery -- Terraform and AWS Lambda automation, Spinnaker pipelines,
+    certificate rotation across 8+ microservices, and security remediation at
+    enterprise scale. HashiCorp Terraform Associate, AWS Certified Developer.
   data: >
-    Engineer with 4 years at JP Morgan Chase in Java and Spring Boot, with
-    streaming data experience building a Kafka and Spark pipeline processing
-    50,000 events per minute.
+    Software Engineer II at JP Morgan Chase building data-intensive systems --
+    batch and asynchronous AWS Glue pipelines at 500K+ records per run, Kafka
+    event reconciliation, and streaming analytics with Kafka and Spark.
+  fullstack: >
+    Software Engineer II at JP Morgan Chase with 4 years across Java and Spring
+    Boot services, Python GenAI tooling, and React front ends for internal
+    platform dashboards.
 
 experience:
-  - company: JP Morgan Chase
-    title: Software Engineer I
+  - company: JPMorgan Chase & Co.
+    title: Software Engineer II
     location: Hyderabad, India
-    start: "Aug 2022"
+    start: "Feb 2025"
     end: "Present"
     bullets:
-      - id: api-spec
+      - id: livelens
         text: >
-          Designed and built a unified API from scratch, authoring the OpenAPI
-          specification that scored 100% on the internal API design review and
-          served as the blueprint for the Java implementation.
-        tags: [api, api-design, openapi, rest, java, architecture, design, specification, microservices]
-        families: [backend, fullstack, platform]
+          Built LiveLens, a production GenAI tool connecting an enterprise LLM
+          platform to live operational data: a Python service combines
+          knowledge-base retrieval (RAG), live ticket status and database
+          results into context for the model, cutting typical investigation
+          time from ~35 minutes to under 30 seconds.
+        tags: [genai, ai, ml, llm, rag, python, retrieval, search, performance, latency, automation, productivity]
+        families: [ai_ml, backend, data]
         strength: 5
 
-      - id: camunda-workflow
+      - id: llm-entitlements
         text: >
-          Automated privacy-request handling with Camunda BPMN/DMN workflows,
-          cutting processing time 35% via parallel execution and handling 2,000
-          requests per day with 40% less manual intervention.
-        tags: [java, camunda, bpmn, dmn, workflow, automation, orchestration, performance, throughput, scale]
-        families: [backend, platform]
+          Designed server-side access control so the assistant respects data
+          entitlements: application-scoped roles map to environment-specific
+          database service accounts, isolating UAT and production at the
+          credential layer rather than in the prompt. All database access runs
+          through Java adapters restricted to pre-approved parameterized
+          queries, so the model never writes SQL -- removing a major
+          prompt-injection risk. Spans AWS (Aurora, IAM auth) and private cloud
+          (SQL Server, Kerberos).
+        tags: [security, genai, ai, llm, access-control, iam, authentication, java, sql, aurora, aws, compliance, architecture, cloud]
+        families: [ai_ml, backend, platform]
         strength: 5
 
-      - id: blue-green
+      - id: kafka-reconciliation
         text: >
-          Supported production and UAT environments, running blue-green
-          deployments and a platform migration with no customer-facing downtime.
-        tags: [production, deployment, blue-green, release, sre, devops, oncall, reliability, migration]
+          Built a Kafka reconciliation process that detects and replays events
+          missed during consumer rebalancing or service downtime, preventing
+          data loss in event-driven workflows.
+        tags: [kafka, distributed, reliability, streaming, event-driven, scale, backend, java, resiliency]
+        families: [backend, data, platform]
+        strength: 5
+
+      - id: cert-rotation
+        text: >
+          Automated SSL/TLS certificate rotation with Terraform and AWS Lambda,
+          removing manual certificate updates across 8+ microservices via
+          Spinnaker-triggered deployment pipelines.
+        tags: [terraform, aws, lambda, iac, automation, security, devops, ci-cd, deployment, microservices, cloud, infrastructure]
+        families: [platform, backend]
+        strength: 4
+
+      - id: glue-pipelines
+        text: >
+          Built data pipelines combining batch jobs of 500K+ records per run on
+          Amazon S3 with asynchronous AWS Glue jobs triggered from Java
+          services, with status tracking for long-running workflows.
+        tags: [data-engineering, big-data, aws, glue, s3, batch, pipeline, java, scale, etl, cloud]
+        families: [data, backend, platform]
+        strength: 4
+
+  - company: JPMorgan Chase & Co.
+    title: Software Engineer I
+    location: Hyderabad, India
+    start: "Jul 2022"
+    end: "Jan 2025"
+    bullets:
+      - id: camunda-privacy
+        text: >
+          Automated workflow orchestration for a global data-privacy platform
+          handling regulated user-data requests, using Camunda BPMN/DMN to
+          streamline multi-step processing.
+        tags: [camunda, bpmn, dmn, workflow, orchestration, privacy, compliance, regulatory, java, automation]
         families: [backend, platform]
         strength: 4
-
-      - id: stack-delivery
-        text: >
-          Delivered features end to end in Spring Boot and Angular (ngrx) with
-          Jenkins CI/CD, shipping on two-week agile sprints.
-        tags: [spring-boot, angular, ngrx, typescript, jenkins, ci-cd, agile, frontend, fullstack, java]
-        families: [fullstack, frontend, backend, platform]
-        strength: 4
-
-      - id: privacy-product
-        text: >
-          Built features for a privacy product serving user data requests under
-          per-country regulatory requirements.
-        tags: [privacy, compliance, regulatory, gdpr, backend, data]
-        families: [backend, data]
-        strength: 3
 
       - id: sonarqube
         text: >
-          Raised code quality across a large banking codebase using SonarQube
-          static analysis, resolving 150+ code smells, vulnerabilities and
-          technical-debt findings.
-        tags: [code-quality, sonarqube, static-analysis, security, testing, maintainability, refactoring]
+          Remediated 150+ critical SonarQube-identified vulnerabilities across
+          microservices to meet enterprise security and compliance standards.
+        tags: [security, code-quality, sonarqube, static-analysis, compliance, microservices, testing]
         families: [backend, platform]
         strength: 3
 
-  - company: JP Morgan Chase
-    title: Software Engineer Intern
+  - company: JPMorgan Chase & Co.
+    title: Software Engineering Intern
     location: Hyderabad, India
     start: "Feb 2022"
     end: "Jul 2022"
     bullets:
       - id: struts-migration
         text: >
-          Migrated a legacy Java Struts application to Spring Boot, improving
-          response times and simplifying maintenance.
-        tags: [java, spring-boot, migration, legacy, refactoring, modernization]
+          Migrated legacy Java Struts modules to Spring Boot microservices,
+          improving maintainability and reducing API latency by 60%.
+        tags: [java, spring-boot, migration, legacy, microservices, performance, latency, api, modernization]
         families: [backend, platform]
         strength: 3
 
       - id: version-upgrade
         text: >
-          Upgraded the stack from Java 11 to 17 and Node.js 14 to 18, closing
-          security gaps and improving performance.
-        tags: [java, nodejs, upgrade, security, maintenance, platform]
+          Upgraded services from Java 11 to Java 17 and Node 14 to Node 18
+          during platform modernization.
+        tags: [java, nodejs, upgrade, migration, platform, security, maintenance]
         families: [backend, platform, fullstack]
-        strength: 3
-
-      - id: bugfix
-        text: >
-          Resolved critical and high-priority defects across client and server
-          code.
-        tags: [debugging, troubleshooting, fullstack]
-        families: [backend, fullstack]
-        strength: 2
-
-  - company: Smart Interviews
-    title: DSA Mentor
-    location: Hyderabad, India
-    start: "Oct 2021"
-    end: "Feb 2022"
-    bullets:
-      - id: mentoring
-        text: >
-          Built algorithmic coding assignments and ran lab sessions and contests
-          for 200 students, lifting performance 15% across 60+ graduates.
-        tags: [mentoring, teaching, algorithms, data-structures, leadership]
-        families: [backend, other]
         strength: 2
 
 projects:
-  - id: utility-dashboard
-    name: Utility Dashboard
-    stack: [Spring Boot, Angular, Maven, PrimeNG]
-    when: "2024"
-    text: >
-      Full-stack vulnerability-management dashboard scanning 57 Bitbucket
-      repositories across branches to surface SonarQube coverage and Java,
-      Node and Spring Boot versions, replacing hours of manual upgrade tracking.
-    tags: [spring-boot, angular, fullstack, tooling, automation, security, devops, dashboard, java]
-    families: [fullstack, backend, platform, frontend]
-    strength: 4
-
   - id: twitter-streaming
-    name: Real-time Streaming Analytics
-    stack: [Python, Kafka, Spark, Grafana]
-    when: "2022"
+    name: Twitter Sentiment Analysis Streaming Pipeline
+    stack: [Kafka, Apache Spark, Rockset, Grafana]
+    when: ""
     text: >
-      High-throughput pipeline using Kafka, Spark and Rockset for near-real-time
-      sentiment analysis at 50,000 events per minute, visualised in Grafana.
-      Judged best project of 72 in the cohort.
-    tags: [kafka, spark, python, streaming, big-data, data-engineering, grafana, pipeline, real-time, distributed]
-    families: [data, backend, ai_ml, platform]
-    strength: 4
+      Streaming pipeline analysing Twitter hashtag sentiment with Kafka and
+      Apache Spark, exposing processed data through Rockset APIs and
+      visualising trends in Grafana; processed 10K+ tweets/day.
+    tags: [kafka, spark, streaming, big-data, data-engineering, grafana, real-time, pipeline, ml, distributed, python]
+    families: [data, ai_ml, backend]
+    strength: 3
+
+  - id: governance-dashboard
+    name: Enterprise Governance Dashboard
+    stack: [React.js, Java, Spring Boot]
+    when: ""
+    text: >
+      Dashboard that inspects repositories by application ID across develop,
+      master and release branches to track deployed service versions, covering
+      50+ repositories in 15 seconds.
+    tags: [react, javascript, java, spring-boot, fullstack, frontend, tooling, dashboard, automation, devops]
+    families: [fullstack, frontend, platform, backend]
+    strength: 3
 
 education:
-  - degree: B.Tech, Information Technology
-    institution: VNR VJIET
-    location: Hyderabad, India
-    start: "2018"
+  - degree: "B.Tech, Information Technology"
+    institution: "VNR Vignana Jyothi Institute of Engineering and Technology"
+    location: "Hyderabad, India"
+    start: ""
     end: "2022"
 
-# Grouped for ATS keyword matching. Only list what is genuinely true -- these
-# are the terms a screen matches on, and an unbacked one surfaces in interview.
-skills:
-  Languages: [Java, Python, JavaScript, TypeScript, SQL]
-  Frameworks: [Spring Boot, Angular, ngrx, Node.js, React, Flask]
-  Data & Streaming: [Kafka, Spark]
-  Infrastructure: [Kubernetes, Jenkins, Git, Bitbucket, Maven]
-  Workflow & Quality: [Camunda (BPMN/DMN), SonarQube, Split]
+certifications:
+  - "AWS Certified Generative AI Developer - Professional"
+  - "AWS Certified Developer - Associate"
+  - "HashiCorp Certified: Terraform Associate"
 
-# Terms worth surfacing when a JD asks for them and you genuinely have them.
-# Left empty on purpose -- fill in only what is true. See the README note on
-# the gaps in this resume.
-pending_verification:
-  databases: []      # Oracle? Postgres? MongoDB? A backend resume with no DB is a red flag.
-  cloud: []          # AWS / Azure / GCP -- name the services you actually used.
-  testing: []        # JUnit, Mockito, integration testing.
+skills:
+  Languages: [Java, Python, C++]
+  "GenAI / AI": [LLM application development, Retrieval-Augmented Generation (RAG), foundation-model orchestration, prompt-injection mitigation]
+  "Backend & Distributed Systems": [Spring Boot, Microservices, Kafka, Camunda (BPMN/DMN), REST APIs]
+  Databases: [PostgreSQL, MySQL, SQL Server, Aurora]
+  "Cloud & Infrastructure": [AWS (Lambda, S3, EC2, Glue, EventBridge, Aurora), Terraform, Docker, Kubernetes, CI/CD, Spinnaker]

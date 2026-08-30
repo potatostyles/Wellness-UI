@@ -17,6 +17,7 @@ export interface RenderInput {
   selection: Selection;
   skills: Record<string, string[]>;
   education: Array<{ degree: string; institution: string; location: string; start: string; end: string }>;
+  certifications: string[];
 }
 
 /**
@@ -99,6 +100,9 @@ export function renderHtml(input: RenderInput): string {
     ${projects}
     <h2>Skills</h2>
     ${skills}
+    ${input.certifications.length
+      ? `<h2>Certifications</h2><div class="skill">${input.certifications.map(clean).join(' &nbsp;•&nbsp; ')}</div>`
+      : ''}
     <h2>Education</h2>
     ${education}
   </body></html>`;

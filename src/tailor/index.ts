@@ -50,6 +50,7 @@ export async function tailorForJob(job: JobRow): Promise<TailorResult> {
     selection,
     skills: resume.skills ?? {},
     education: resume.education ?? [],
+    certifications: resume.certifications ?? [],
   });
 
   const out = resumeOutPath(`${slugify(job.company)}-${slugify(job.title)}-${job.id.slice(0, 6)}`);
@@ -86,6 +87,7 @@ export async function tailorBase(family = 'backend'): Promise<TailorResult> {
     selection,
     skills: resume.skills ?? {},
     education: resume.education ?? [],
+    certifications: resume.certifications ?? [],
   });
 
   const out = resumeOutPath(`base-${family}`);

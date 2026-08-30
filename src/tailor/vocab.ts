@@ -57,8 +57,31 @@ const TERMS: Record<string, string[]> = {
   agile: ['agile', 'scrum', 'sprint'],
   mentoring: ['mentor', 'mentoring', 'coaching', 'lead junior'],
   algorithms: ['algorithms', 'data structures'],
-  ml: ['machine learning', 'deep learning', 'ml model', 'model training'],
-  ai: ['artificial intelligence', 'genai', 'generative ai', 'llm', 'large language model', 'rag'],
+  ml: ['machine learning', 'deep learning', 'ml model', 'model training', 'sentiment analysis'],
+  ai: ['artificial intelligence', 'ai engineer', 'ai systems'],
+  genai: ['genai', 'gen ai', 'generative ai', 'foundation model', 'foundation models'],
+  llm: ['llm', 'llms', 'large language model', 'large language models', 'gpt', 'claude', 'prompt engineering', 'prompting'],
+  rag: ['rag', 'retrieval-augmented', 'retrieval augmented', 'vector search', 'vector database', 'embeddings', 'semantic search'],
+  'ai-safety': ['prompt injection', 'guardrails', 'ai safety', 'responsible ai', 'model evaluation'],
+  agents: ['agent', 'agents', 'agentic', 'tool use', 'function calling', 'orchestration framework'],
+
+  // Cloud and infrastructure, broken out because "AWS" alone loses the detail
+  // that actually differentiates a resume.
+  lambda: ['lambda', 'serverless'],
+  s3: ['s3', 'object storage'],
+  glue: ['glue', 'aws glue'],
+  aurora: ['aurora', 'rds'],
+  eventbridge: ['eventbridge', 'event bridge', 'sns', 'sqs'],
+  terraform: ['terraform', 'hashicorp'],
+  iac: ['infrastructure as code', 'iac', 'cloudformation', 'pulumi'],
+  iam: ['iam', 'identity and access', 'rbac', 'entitlement', 'entitlements'],
+  'access-control': ['access control', 'authorization', 'authorisation', 'permissions'],
+  authentication: ['authentication', 'oauth', 'sso', 'kerberos', 'jwt'],
+  spinnaker: ['spinnaker', 'argocd', 'deployment pipeline'],
+  'event-driven': ['event-driven', 'event driven', 'event sourcing', 'cqrs'],
+  resiliency: ['resiliency', 'resilience', 'failover', 'disaster recovery', 'idempotent'],
+  etl: ['etl', 'elt', 'batch processing', 'data warehouse'],
+  cpp: ['c++', 'cpp'],
 };
 
 export interface JdKeywords {
