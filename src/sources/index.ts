@@ -5,6 +5,8 @@ import { ashbyAdapter } from './ashby.js';
 import { workdayAdapter } from './workday.js';
 import { amazonAdapter } from './amazon.js';
 import { microsoftAdapter } from './microsoft.js';
+import { naukriAdapter } from './naukri.js';
+import { linkedinAdapter } from './linkedin.js';
 import { googleAdapter, goldmanAdapter, deshawAdapter } from './manual.js';
 
 export const adapters: Record<string, SourceAdapter> = {
@@ -14,6 +16,8 @@ export const adapters: Record<string, SourceAdapter> = {
   workday: workdayAdapter,
   amazon: amazonAdapter,
   microsoft: microsoftAdapter,
+  naukri: naukriAdapter,
+  linkedin: linkedinAdapter,
   google: googleAdapter,
   goldman: goldmanAdapter,
   deshaw: deshawAdapter,

@@ -1,8 +1,8 @@
 # applybot
 
-Continuous discovery and assisted application for SWE II / SWE III roles, targeted at
-**Hyderabad → Bengaluru → Mumbai**, full-time only, filtered on years-of-experience
-demanded and expected compensation.
+Continuous discovery and assisted application for **SWE II / SWE III, AI/ML, and full-stack**
+roles, targeted at **Hyderabad → Bengaluru → Mumbai**, full-time only, filtered on the years of
+experience a posting demands (cap: 4) and on compensation (floor: 35 LPA).
 
 Runs on your own machine as a loop: crawl → normalize → score → queue → (you approve) → submit.
 
@@ -17,7 +17,7 @@ Submission varies by company, and the difference matters:
 |---|---|---|
 | **A** | Greenhouse / Lever / Ashby boards (Atlassian, Databricks, Rubrik, Swiggy, Meesho, Zepto…) | Bot fills and submits the whole form. |
 | **B** | Workday tenants (Amazon, Adobe, Salesforce, NVIDIA, Qualcomm, ServiceNow, Walmart) | Needs a one-time `login` per company; then the bot drives the wizard. Brittle — expect maintenance. |
-| **C** | Google, Microsoft, Goldman Sachs, D. E. Shaw | Bot finds and ranks the role, then hands you the link. It does **not** submit. |
+| **C** | Google, Microsoft, Goldman Sachs, D. E. Shaw, **Naukri, LinkedIn** | Bot finds and ranks the role, then hands you the link. It does **not** submit. |
 
 **Tier C is a deliberate limit, not a missing feature.** Those portals sit behind CAPTCHAs and
 account gates, and this project does not implement CAPTCHA solving, fingerprint spoofing, or
@@ -25,13 +25,35 @@ proxy rotation. Defeating a bot check to submit an application is where personal
 turns into something that gets your accounts banned. Discovery still covers them, so you
 never miss the posting — you just click submit yourself.
 
+### Naukri and LinkedIn are discovery-only, deliberately
+
+Both boards prohibit automated access in their terms. The realistic downside is not legal — it
+is that **the account you are job-hunting with gets restricted**, which is a bad trade for
+saving a few clicks. So the two adapters are built differently on purpose:
+
+- **Naukri** reads listings through its own search API, slowly, and never applies. It earns its
+  place because Naukri postings usually *state a salary range* — the one thing the rest of this
+  pipeline has to guess at. A real number always beats an estimated band.
+- **LinkedIn** uses the **public guest endpoint** only. It never authenticates, never touches
+  your session or cookies, and Easy Apply automation is not implemented. Discovery costs your
+  account nothing because your account is never involved.
+
+Applying on either is a click you make yourself, from your own browser, on a posting the bot
+already found and ranked for you.
+
 ### Two things that will bite you
 
 **Volume is not your friend.** Recruiters at Amazon and Google can see how many open
 requisitions you have applied to, and a burst of twenty reads as spray-and-pray. Google also
-caps applications per rolling 30-day window. `rate_limits` in `policy.yaml` defaults to
-**3 per company per week, 12 per day** and those caps are meant to bind. Aggressive discovery,
+caps applications per rolling 30-day window. `rate_limits` in `policy.yaml` is set to
+**10 per day, 3 per company per week** and those caps are meant to bind. Aggressive discovery,
 disciplined submission.
+
+On hitting 5–10 per day: that is a throughput *ceiling*, not a promise. There is a large
+backlog to work through on the first few runs, but in steady state the number of genuinely new
+postings matching SWE2/SWE3 + 35 LPA + Hyderabad-first is likely under 10 on many days. The bot
+applies to what exists rather than padding the count — if you want the number up, the levers are
+`roles.include`, the city `min_lpa` gates, and adding sources, not the rate limit.
 
 **The bot never invents a fact.** Years of experience, notice period, current CTC, work
 authorization — all come verbatim from `config/profile.yaml`. If an application asks
@@ -79,11 +101,38 @@ npm run bot -- queue                # what's waiting on you
 npm run bot -- run --every=60       # the loop: discover + apply + review UI on :7777
 ```
 
-For Workday companies, sign in once each — the session is saved and reused:
+### Using your own Chrome
+
+For anything that needs a login, the best option is to attach the bot to a real Chrome you are
+signed into. Sessions just work, and traffic looks like your ordinary browsing because it is.
+
+```bash
+npm run bot -- chrome        # prints the exact command for your OS
+```
+
+It starts Chrome with `--remote-debugging-port=9222` on a **separate** `--user-data-dir` (Chrome
+refuses remote debugging on a profile that is already open, and this keeps the bot away from your
+personal tabs). Sign in once in that window, add `CHROME_CDP_URL=http://127.0.0.1:9222` to `.env`,
+and the bot attaches to it from then on. It never closes your browser — only the tabs it opened.
+
+Without that, Workday companies need a one-time login each, saved under `.auth/`:
 
 ```bash
 npm run bot -- login "Amazon"
 ```
+
+### Your resume
+
+Put it at `assets/resume.pdf`, then:
+
+```bash
+npm run bot -- ingest-resume
+```
+
+It extracts the fields it can match unambiguously (email, phone, LinkedIn, GitHub, skills) for
+you to paste into `profile.yaml`. It deliberately does **not** guess `total_years` — that number
+drives every experience filter and would end up as a claim on a real application, so it is the
+one field the tool will never infer for you.
 
 Set `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` in `.env` and new queue items get pushed to your
 phone with a link back to the review UI. This is what makes `review_all` mode livable when the
@@ -108,10 +157,16 @@ written them. Then flip to `hybrid`.
 
 Almost everything you will want to change lives in two files.
 
-**`config/policy.yaml`** — the YoE cap (`max_years_required: 4`), the city list with a
-per-city compensation gate, rate limits, and scoring weights. The city gates encode
-*Hyderabad unconditional, Bengaluru and Mumbai above 50 LPA*; if you meant Bengaluru
-unconditional too, set its `min_lpa` to 0.
+**`config/policy.yaml`** — `roles.include` (which role families to chase), the YoE cap
+(`max_years_required: 4`), the city list with a per-city compensation gate, rate limits, and
+scoring weights.
+
+The floors currently read: **global 35 LPA**, which Hyderabad and remote-India inherit, with
+**Bengaluru and Mumbai gated at 50** from your earlier preference. If you want Bengaluru opened
+up to the same 35, that is one number.
+
+`roles.include` contains `other` on purpose — plenty of strong postings are titled just
+"Software Engineer II" with no stack signal anywhere. Drop it if the queue gets noisy.
 
 **`config/comp-bands.yaml`** — this one deserves your attention. India has no pay-transparency
 law, so roughly 90% of postings state no salary at all and "pays well" cannot be read off the
@@ -148,9 +203,12 @@ board means a new adapter in `src/sources/` registered in its `index.ts`.
   Playwright scrape of its public listing page.
 - The Workday **submission** driver reuses the generic form filler; multi-step Workday wizards
   will likely need per-tenant handling on first contact.
-- No Naukri or LinkedIn adapter. Both are significant in India for discovery, but both
-  aggressively block automation and LinkedIn in particular will restrict the account you are
-  job-searching from. Discovery there is worth adding; auto-submit is not worth the risk.
+- The Naukri search endpoint and the LinkedIn guest-card markup are both **unverified** — they
+  could not be reached from the build environment. Both `verify()` methods report honestly.
+  Expect to adjust the Naukri headers/path from devtools on first contact; LinkedIn's card
+  parsing is regex over HTML and will need a look when their markup shifts.
+- LinkedIn guest cards carry no job description, so those postings cannot be filtered on years
+  of experience. They surface for review rather than being auto-judged.
 - Confirmation detection after submit is text-matching ("thank you", "application received").
   If it does not match, the application is marked `failed` rather than `submitted` — check the
   screenshot before re-trying, since it may well have gone through.

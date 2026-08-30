@@ -10,6 +10,16 @@
 #   full_auto  -- submit everything the bot can drive. Not recommended.
 mode: review_all
 
+# --- Role families ---------------------------------------------------------
+# Which kinds of engineering roles to chase. Classification looks at the title
+# first and falls back to the description for generic titles like
+# "Software Engineer II". See src/normalize/roleFamily.ts.
+roles:
+  include: [backend, fullstack, ai_ml, platform, frontend, data, other]
+  # `other` is deliberately included: a lot of strong postings are titled just
+  # "Software Engineer II" with no stack signal anywhere. Drop it if the queue
+  # gets noisy.
+
 employment:
   types: [full_time]           # contract / internship / part_time are hard-rejected
   reject_titles_matching:
@@ -56,12 +66,12 @@ experience:
 locations:
   - id: hyderabad
     priority: 1
-    min_lpa: 0
+    min_lpa: 0                 # inherits the global 35 LPA floor
     aliases: ["hyderabad", "secunderabad", "telangana", "hyd", "gachibowli", "hitec city"]
 
   - id: remote_india
     priority: 2
-    min_lpa: 0
+    min_lpa: 0                 # inherits the global 35 LPA floor
     aliases: ["remote - india", "remote, india", "india - remote", "remote (india)"]
     requires_remote: true
 
@@ -86,7 +96,7 @@ include_global_remote: false
 compensation:
   currency: INR
   unit: LPA                    # lakhs per annum, total comp
-  floor_lpa: 45                # global floor; per-city min_lpa above can raise it
+  floor_lpa: 35                # global floor; per-city min_lpa above can raise it
   # What to do when we have neither a posted range nor a band estimate.
   # reject -> silently drop.  review -> queue it for you to judge. 
   on_unknown: review
@@ -98,7 +108,7 @@ compensation:
 rate_limits:
   per_company_per_week: 3
   per_company_cooldown_days: 90   # don't re-apply to the same company/level inside this
-  global_per_day: 12
+  global_per_day: 10           # you asked for 5-10/day
   min_seconds_between_submits: 90
 
 scoring:

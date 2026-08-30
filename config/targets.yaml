@@ -22,7 +22,7 @@ sources:
     verified: false
     config:
       base_url: "https://www.amazon.jobs/en/search.json"
-      queries: ["software development engineer", "software engineer"]
+      queries: ["software development engineer", "software engineer", "full stack", "machine learning engineer"]
       locations: ["Hyderabad, India", "Bengaluru, India", "Mumbai, India"]
 
   - company: Microsoft
@@ -32,7 +32,7 @@ sources:
     verified: false
     config:
       base_url: "https://gcsservices.careers.microsoft.com/search/api/v1/search"
-      queries: ["software engineer"]
+      queries: ["software engineer", "full stack engineer", "ai engineer", "machine learning engineer"]
       locations: ["Hyderabad, Telangana, India", "Bengaluru, Karnataka, India"]
 
   - company: NVIDIA
@@ -182,3 +182,47 @@ sources:
     notes: "Hyderabad office is large. Highest comp band on this list; worth a hand-written cover note."
     config:
       base_url: "https://www.deshawindia.com/careers"
+
+  # ---- Job boards ---------------------------------------------------------
+  # These aggregate many employers, so `company` comes from each posting and
+  # `tier` here is only the fallback used for comp estimation.
+
+  - company: Naukri
+    tier: 2
+    adapter: naukri
+    apply_tier: c            # discovery only -- you apply from your own session
+    verified: false
+    notes: >
+      Highest-value source for this search because Naukri postings usually
+      state a salary range, which is the one thing the rest of the pipeline
+      has to guess at. Read-only by design; see src/sources/naukri.ts.
+    config:
+      max_pages: 3
+      keywords:
+        - "software engineer"
+        - "senior software engineer"
+        - "full stack developer"
+        - "backend developer"
+        - "ai engineer"
+        - "machine learning engineer"
+      locations: ["hyderabad", "bengaluru", "mumbai"]
+
+  - company: LinkedIn
+    tier: 2
+    adapter: linkedin
+    apply_tier: c            # never automated -- see src/sources/linkedin.ts
+    verified: false
+    notes: >
+      Public guest listings only. Never authenticates, never touches your
+      session, never applies. Deliberate: automating the account you are
+      job-hunting with is the riskiest thing this project could do.
+    config:
+      max_pages: 3
+      keywords:
+        - "software engineer"
+        - "full stack engineer"
+        - "ai engineer"
+        - "machine learning engineer"
+      locations:
+        - "Hyderabad, Telangana, India"
+        - "Bengaluru, Karnataka, India"

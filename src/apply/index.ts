@@ -74,7 +74,7 @@ export async function applyToJob(appId: string, opts: { dryRun: boolean }): Prom
     };
   }
 
-  const context = await contextFor(job.company);
+  const { context, ephemeral } = await contextFor(job.company);
   const page = await context.newPage();
 
   try {
@@ -178,7 +178,8 @@ export async function applyToJob(appId: string, opts: { dryRun: boolean }): Prom
     return { status: 'failed', detail: msg, needsReview: [] };
   } finally {
     await page.close().catch(() => {});
-    await context.close().catch(() => {});
+    // Under CDP the context is the user's own Chrome -- close pages, not it.
+    if (ephemeral) await context.close().catch(() => {});
   }
 }
 

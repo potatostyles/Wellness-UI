@@ -9,6 +9,10 @@ import { startWeb } from './web/server.js';
 import { notifyQueue, notify, notifyEnabled } from './notify/telegram.js';
 import { closeBrowser, contextFor, statePathFor } from './apply/browser.js';
 import { sleep } from './sources/http.js';
+import { extractPdfText, draftProfile, resumePath } from './ingest/resume.js';
+import { usingRealChrome } from './apply/browser.js';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 
 const [, , cmd = 'help', ...args] = process.argv;
 
@@ -95,7 +99,7 @@ async function runApply(): Promise<void> {
 async function login(company: string): Promise<void> {
   if (!company) { console.log('usage: login "<Company>"'); return; }
   process.env['HEADFUL'] = '1';
-  const ctx = await contextFor(company);
+  const { context: ctx } = await contextFor(company);
   const page = await ctx.newPage();
   await page.goto('about:blank');
   console.log(`Browser open. Navigate to ${company}'s careers portal, log in, then press Enter here.`);
@@ -127,6 +131,61 @@ async function runLoop(): Promise<void> {
   }
 }
 
+async function ingestResume(): Promise<void> {
+  let profile: Record<string, any> | null = null;
+  try { profile = loadProfile(); } catch { /* fine -- this command runs before profile.yaml exists */ }
+  const path = resumePath(profile);
+  if (!existsSync(path)) { console.log(`No resume at ${path}`); return; }
+
+  const text = await extractPdfText(path);
+  const { guesses } = draftProfile(text);
+  console.log(`Read ${text.length} chars from ${path}\n`);
+  console.log('Fields I can match unambiguously — copy into config/profile.yaml after checking each:\n');
+  for (const [k, v] of Object.entries(guesses)) console.log(`  ${k.padEnd(28)} ${v}`);
+  console.log(`
+Not guessed, on purpose — fill these in yourself:
+  experience.total_years        the number every YoE filter keys off
+  experience.current_title      exact title, as it appears on the application
+  experience.current_company
+  experience.notice_period_days
+  compensation.current_ctc_lpa
+  compensation.expected_ctc_lpa
+
+A wrong total_years here is a false claim on a real application, so it is the
+one number this tool will never infer for you.`);
+}
+
+/** Print the command that starts a Chrome the bot can attach to. */
+function chromeHelp(): void {
+  const dir = `${homedir()}/.applybot-chrome`;
+  const bins = [
+    'google-chrome', 'google-chrome-stable', 'chromium',
+    '"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"',
+  ];
+  console.log(`
+Start Chrome with remote debugging, then leave it open:
+
+  ${bins[3]} \\
+    --remote-debugging-port=9222 \\
+    --user-data-dir="${dir}"
+
+(on Linux use ${bins[0]}; on Windows, chrome.exe with the same two flags)
+
+Then point the bot at it:
+
+  echo 'CHROME_CDP_URL=http://127.0.0.1:9222' >> .env
+
+The FIRST time, sign in to Naukri and any company portals in that window. The
+bot reuses those sessions from then on.
+
+Use a separate --user-data-dir from your daily profile: Chrome refuses remote
+debugging on a profile that is already open, and this keeps the bot away from
+your personal tabs.
+
+  current state: ${usingRealChrome() ? `attached mode ON (${process.env['CHROME_CDP_URL']})` : 'attached mode OFF — using managed headless Chromium'}
+`);
+}
+
 function doctor(): void {
   const checks: Array<[string, () => string]> = [
     ['policy.yaml', () => `mode=${loadPolicy().mode}`],
@@ -140,6 +199,8 @@ function doctor(): void {
       return missing.length ? `INCOMPLETE — missing ${missing.join(', ')}` : 'complete';
     }],
     ['telegram', () => (notifyEnabled() ? 'configured' : 'not configured (optional)')],
+    ['chrome', () => (usingRealChrome() ? `attached via ${process.env['CHROME_CDP_URL']}` : 'managed headless (run `chrome` for attached mode)')],
+    ['resume', () => { const p = resumePath(null); return existsSync(p) ? p : `MISSING — put it at ${p}`; }],
     ['anthropic key', () => (process.env['ANTHROPIC_API_KEY'] ? 'set' : 'unset — free-form questions go to review')],
   ];
   for (const [name, fn] of checks) {
@@ -155,6 +216,8 @@ applybot — continuous discovery + assisted applications
 
   verify-sources        probe every source in targets.yaml, report what actually works
   doctor                check config, profile completeness, integrations
+  ingest-resume         read assets/resume.pdf and draft profile fields
+  chrome                how to attach the bot to your own Chrome session
   discover [--verbose]  one crawl: fetch, normalize, score, queue
   queue                 print the review queue
   apply                 process approved (and, in hybrid/full_auto, eligible) applications
@@ -175,6 +238,8 @@ Start here:
 switch (cmd) {
   case 'verify-sources': await verifySources(); break;
   case 'doctor': doctor(); break;
+  case 'ingest-resume': await ingestResume(); break;
+  case 'chrome': chromeHelp(); break;
   case 'discover': await runDiscover(); break;
   case 'queue': showQueue(); break;
   case 'apply': await runApply(); break;

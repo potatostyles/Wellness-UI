@@ -16,6 +16,7 @@ const band = z.object({ low: z.number(), mid: z.number(), high: z.number() });
 
 const policySchema = z.object({
   mode: z.enum(['review_all', 'hybrid', 'full_auto']),
+  roles: z.object({ include: z.array(z.string()) }),
   employment: z.object({
     types: z.array(z.string()),
     reject_titles_matching: z.array(z.string()),

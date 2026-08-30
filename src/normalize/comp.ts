@@ -9,8 +9,9 @@ export interface CompEstimate {
 
 // Indian postings that DO state pay use several shapes:
 //   "12,00,000 - 18,00,000"  "₹25 LPA"  "25-35 LPA"  "Rs. 40,00,000 per annum"
-const LPA_RANGE = /(\d{1,3}(?:\.\d+)?)\s*(?:-|–|to)\s*(\d{1,3}(?:\.\d+)?)\s*(?:lpa|lakhs?\s*(?:per annum|p\.?a\.?)?)/i;
-const LPA_SINGLE = /(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:\.\d+)?)\s*(?:lpa|lakhs?\s*(?:per annum|p\.?a\.?)?)/i;
+// Naukri writes ranges as "40-55 Lacs PA"; "Lac"/"Lakh" both occur.
+const LPA_RANGE = /(\d{1,3}(?:\.\d+)?)\s*(?:-|–|to)\s*(\d{1,3}(?:\.\d+)?)\s*(?:lpa|la[ck]h?s?|lacs?)\s*(?:p\.?a\.?|per annum)?/i;
+const LPA_SINGLE = /(?:₹|rs\.?|inr)?\s*(\d{1,3}(?:\.\d+)?)\s*(?:lpa|la[ck]h?s?|lacs?)\s*(?:p\.?a\.?|per annum)?/i;
 const RUPEES_RANGE = /(?:₹|rs\.?|inr)\s*([\d,]{6,})\s*(?:-|–|to)\s*(?:₹|rs\.?|inr)?\s*([\d,]{6,})/i;
 
 const toLpa = (rupees: number) => Math.round((rupees / 100_000) * 10) / 10;

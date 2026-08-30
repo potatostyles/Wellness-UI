@@ -1,5 +1,6 @@
 import type { NormalizedJob, ScoredJob } from '../types.js';
 import type { Policy } from '../config.js';
+import { isEngineeringRole } from '../normalize/roleFamily.js';
 
 /**
  * Hard rejects run first and short-circuit. Everything that survives gets a
@@ -13,6 +14,13 @@ export function scoreJob(job: NormalizedJob, policy: Policy): ScoredJob {
 
   // --- hard rejects --------------------------------------------------------
   if (!job.isFullTime) return reject('not full-time');
+
+  if (!isEngineeringRole(job.title)) return reject('not an engineering role');
+
+  if (!policy.roles.include.includes(job.roleFamily)) {
+    return reject(`role family ${job.roleFamily} not in ${policy.roles.include.join('/')}`);
+  }
+  reasons.push(job.roleFamily);
 
   for (const pattern of policy.employment.reject_titles_matching) {
     if (new RegExp(pattern, 'i').test(job.title)) return reject(`title matches exclusion /${pattern}/`);

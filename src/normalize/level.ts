@@ -26,6 +26,10 @@ export function inferLevel(title: string, yoeMin: number | null, policy: Policy)
 
   if (JUNIOR.test(t)) return 'SWE1';
 
+  // "Senior AI Engineer", "Senior Full Stack Developer" -- no ladder alias, but
+  // the seniority word is unambiguous.
+  if (/^senior\b|\bsenior\b/.test(t)) return 'SWE3';
+
   // Bare "Software Engineer" with no ladder marker: let the demanded YoE decide.
   if (yoeMin !== null) {
     if (yoeMin <= 1) return 'SWE1';

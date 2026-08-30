@@ -1,6 +1,7 @@
 export type ApplyTier = 'a' | 'b' | 'c';
 export type Level = 'SWE1' | 'SWE2' | 'SWE3' | 'SENIOR_PLUS' | 'UNKNOWN';
 export type CompSource = 'posted' | 'inferred' | 'unknown';
+export type { RoleFamily } from './normalize/roleFamily.js';
 
 export type Mode = 'review_all' | 'hybrid' | 'full_auto';
 
@@ -25,6 +26,7 @@ export interface RawJob {
 export interface NormalizedJob extends RawJob {
   id: string;                // content-addressed dedupe key
   level: Level;
+  roleFamily: string;        // backend | fullstack | ai_ml | ...
   minYearsRequired: number | null;
   maxYearsRequired: number | null;
   isFullTime: boolean;

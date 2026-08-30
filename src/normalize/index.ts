@@ -6,6 +6,7 @@ import { extractYoe } from './yoe.js';
 import { inferLevel } from './level.js';
 import { matchLocation } from './location.js';
 import { estimateComp } from './comp.js';
+import { classifyRole } from './roleFamily.js';
 
 const NON_FULL_TIME = /\b(part[- ]time|contract|contractor|temporary|internship|intern|freelance|c2h|corp[- ]to[- ]corp)\b/i;
 
@@ -30,6 +31,7 @@ export function normalizeJob(job: RawJob, policy: Policy, bands: CompBands): Nor
     description,
     id: jobId(job),
     level,
+    roleFamily: classifyRole(job.title, description),
     minYearsRequired: yoe.min,
     maxYearsRequired: yoe.max,
     isFullTime,
@@ -42,4 +44,4 @@ export function normalizeJob(job: RawJob, policy: Policy, bands: CompBands): Nor
   };
 }
 
-export { toPlainText, extractYoe, inferLevel, matchLocation, estimateComp };
+export { toPlainText, extractYoe, inferLevel, matchLocation, estimateComp, classifyRole };

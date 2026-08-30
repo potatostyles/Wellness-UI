@@ -10,6 +10,7 @@ import { inferLevel } from './normalize/level.js';
 import { normalizeJob } from './normalize/index.js';
 import { scoreJob } from './filter/score.js';
 import { parsePostedComp } from './normalize/comp.js';
+import { classifyRole, isEngineeringRole } from './normalize/roleFamily.js';
 import type { RawJob } from './types.js';
 
 const policy = loadPolicy();
@@ -93,8 +94,8 @@ check('Hyderabad is NOT subject to the 50 LPA gate', () => {
     locationRaw: 'Hyderabad, Telangana, India',
     description: '3+ years of experience.',
   });
-  // Still subject to the global 45 floor, so this documents which rule bit.
-  assert.match(r.rejectReason ?? '', /below 45 LPA floor/);
+  // Still subject to the global 35 floor, so this documents which rule bit.
+  assert.match(r.rejectReason ?? '', /below 35 LPA floor/);
 });
 check('a manager req is rejected on title', () => {
   const r = run({ title: 'Engineering Manager, Platform', description: '3+ years of experience.' });
@@ -103,6 +104,56 @@ check('a manager req is rejected on title', () => {
 check('reasons explain every queued job', () => {
   const r = run({ description: 'Basic Qualifications\n2+ years of experience.' });
   assert.ok(r.reasons.length >= 3, `only ${r.reasons.length} reasons`);
+});
+
+console.log('\nRole classification');
+check('AI Engineer -> ai_ml', () => assert.equal(classifyRole('AI Engineer', ''), 'ai_ml'));
+check('Machine Learning Engineer II -> ai_ml', () =>
+  assert.equal(classifyRole('Machine Learning Engineer II', ''), 'ai_ml'));
+check('Full Stack Developer -> fullstack', () =>
+  assert.equal(classifyRole('Full Stack Developer', ''), 'fullstack'));
+check('generic title falls back to the description', () =>
+  assert.equal(classifyRole('Software Engineer II', 'You will build React frontends and Node APIs end to end as a full stack engineer.'), 'fullstack'));
+check('ML wins over backend when both appear in the title', () =>
+  assert.equal(classifyRole('Machine Learning Engineer, Backend Systems', ''), 'ai_ml'));
+check('recruiters are not engineers', () =>
+  assert.equal(isEngineeringRole('Technical Recruiter'), false));
+check('engineers are', () => assert.equal(isEngineeringRole('Software Engineer II'), true));
+
+console.log('\nBroadened targeting');
+check('AI Engineer asking 3+ years in Hyderabad is queued', () => {
+  const r = run({ company: 'Databricks', title: 'AI Engineer', companyTier: 1,
+                  description: 'Requirements\n3+ years of experience building ML systems.' });
+  assert.equal(r.rejected, false, r.rejectReason ?? '');
+  assert.equal(r.roleFamily, 'ai_ml');
+});
+check('Full Stack Developer asking 2+ years is queued', () => {
+  const r = run({ company: 'Meesho', title: 'Full Stack Developer', companyTier: 2,
+                  description: 'Requirements\n2+ years of experience with React and Node.' });
+  assert.equal(r.rejected, false, r.rejectReason ?? '');
+});
+check('Senior AI Engineer reads as SWE3, not UNKNOWN', () => {
+  const r = run({ title: 'Senior AI Engineer', description: '4+ years of experience.' });
+  assert.equal(r.level, 'SWE3');
+});
+check('the 35 LPA floor now admits a tier-2 Hyderabad role', () => {
+  const r = run({ company: 'Swiggy', companyTier: 2, title: 'Software Engineer II',
+                  locationRaw: 'Hyderabad, Telangana, India',
+                  description: '3+ years of experience.' });
+  assert.equal(r.rejected, false, r.rejectReason ?? '');
+});
+check('a posted Naukri salary beats the inferred band', () => {
+  const r = run({ company: 'Some Employer', companyTier: 2, title: 'Software Engineer II',
+                  compensationRaw: '40-55 Lacs PA',
+                  description: '3+ years of experience.' });
+  assert.equal(r.compSource, 'posted');
+  assert.equal(r.compLpa?.low, 40);
+});
+check('a low posted salary is rejected even at a good company', () => {
+  const r = run({ company: 'Amazon', companyTier: 1, title: 'Software Engineer II',
+                  compensationRaw: '8-12 LPA', description: '3+ years of experience.' });
+  assert.equal(r.rejected, true);
+  assert.match(r.rejectReason!, /below 35 LPA floor/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed\n`);
